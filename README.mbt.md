@@ -1,8 +1,9 @@
 # moonprose
 
-用 MoonBit 编写的中文 Markdown 排版检查器。当前可检查单行顶层段落的中英与中数字间距，不会修改文件。
+用 MoonBit 编写的中文 Markdown 排版检查器。当前可检查单行顶层段落的中英与中数字间距，以及常见技术术语的大小写，不会修改文件。
 
 ```sh
+moon update
 moon check
 moon test
 moon run cmd/main -- check examples/spacing.md
@@ -23,4 +24,6 @@ moon run cmd/main -- diff examples/spacing.md
 moon run cmd/main -- fix examples/spacing.md /tmp/moonprose-fixed.md
 ```
 
-`diff` 只显示间距变化，不修改原文件。`fix` 需要一个尚不存在的输出路径，不覆盖原文件。再次检查修复后的文件应无间距告警。
+`diff` 只显示拟议的排版改动，不修改原文件。`fix` 需要一个尚不存在的输出路径，不覆盖原文件。再次检查修复后的文件应无这些排版告警。
+
+术语规则覆盖 GitHub、MoonBit、JavaScript、TypeScript 和 macOS。只修正文中的独立词，域名、路径、代码和链接不做术语替换。运行 `moon run cmd/main -- check examples/terminology.md` 可查看仅术语大小写不符的报告。

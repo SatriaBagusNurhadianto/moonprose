@@ -29,3 +29,14 @@ jobs:
           patch -s "$tmp/patched.md" "$tmp/changes.patch"
           cmp "$tmp/patched.md" "$tmp/fixed.md"
           moon run cmd/main -- check "$tmp/fixed.md"
+      - name: Check terminology without editing the input
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          code=0
+          moon run cmd/main -- check examples/terminology.md > "$tmp/check.txt" || code=$?
+          test "$code" -eq 1
+          grep -F 'examples/terminology.md:1:3: use GitHub' "$tmp/check.txt"
+          moon run cmd/main -- fix examples/terminology.md "$tmp/fixed.md"
+          grep -Fx '用 GitHub 维护 MoonBit 文档。网址 github.com 不需要修改。' "$tmp/fixed.md"
+          moon run cmd/main -- check "$tmp/fixed.md"

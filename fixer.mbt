@@ -30,7 +30,11 @@ fn diff_record(
 ///|
 /// Unified diff (zero context) for the spacing rule, which never adds new lines.
 pub fn spacing_diff(source : String) -> String {
-  let fixed = fix_spacing(source)
+  diff_sources(source, fix_spacing(source))
+}
+
+///|
+fn diff_sources(source : String, fixed : String) -> String {
   if fixed == source {
     return ""
   }

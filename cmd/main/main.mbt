@@ -9,7 +9,7 @@ fn main {
     }
     try {
       let source = @fs.read_file_to_string(args[2])
-      @fs.write_string_to_file(args[3], @moonprose.fix_spacing(source))
+      @fs.write_string_to_file(args[3], @moonprose.fix_prose(source))
     } catch {
       _ => {
         println("Cannot read input or write output")
@@ -30,7 +30,7 @@ fn main {
       }
     }
     if args[1] == "diff" {
-      let patch = @moonprose.spacing_diff(source)
+      let patch = @moonprose.prose_diff(source)
       if !patch.is_empty() {
         println(patch[0:patch.length() - 1])
       }
@@ -40,7 +40,11 @@ fn main {
     for issue in issues {
       println("\{path}:\{issue.line}:\{issue.column}: missing CJK spacing")
     }
-    if !issues.is_empty() {
+    let terms = @moonprose.check_terminology(source)
+    for term in terms {
+      println("\{path}:\{term.line}:\{term.column}: use \{term.expected}")
+    }
+    if !issues.is_empty() || !terms.is_empty() {
       @sys.exit(1)
     }
   }
