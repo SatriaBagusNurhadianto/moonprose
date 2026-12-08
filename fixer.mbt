@@ -38,18 +38,24 @@ fn diff_sources(source : String, fixed : String) -> String {
   if fixed == source {
     return ""
   }
-  let previous = source.split("\n").map(line => line.to_owned()).collect()
-  let current = fixed.split("\n").map(line => line.to_owned()).collect()
   let out = StringBuilder()
   out.write_string("--- before\n+++ after\n")
-  for i in 0..<previous.length() {
-    if previous[i] != current[i] {
-      let line = i + 1
-      let terminated = line < previous.length()
+  let mut before = 0
+  let mut after = 0
+  let mut line = 1
+  while before < source.length() {
+    let (before_end, before_next) = line_bounds(source, before)
+    let (after_end, after_next) = line_bounds(fixed, after)
+    let previous = source[before:before_end].to_owned()
+    let current = fixed[after:after_end].to_owned()
+    if previous != current {
       out.write_string("@@ -\{line} +\{line} @@\n")
-      diff_record(out, '-', previous[i], terminated)
-      diff_record(out, '+', current[i], terminated)
+      diff_record(out, '-', previous, before_end != before_next)
+      diff_record(out, '+', current, after_end != after_next)
     }
+    before = before_next
+    after = after_next
+    line = line + 1
   }
   out.to_string()
 }

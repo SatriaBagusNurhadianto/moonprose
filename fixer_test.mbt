@@ -14,3 +14,36 @@ test "unified diff is localized and marks an unterminated final line" {
     content="--- before\n+++ after\n@@ -1 +1 @@\n-用Node20\n\\ No newline at end of file\n+用 Node20\n\\ No newline at end of file\n",
   )
 }
+
+///|
+test "combined edits preserve mixed line endings and original UTF-16 positions" {
+  let source = "安全\r\n\r\n📝使用github开发\r\n\r末尾moonbit"
+  let fixed = "安全\r\n\r\n📝使用 GitHub 开发\r\n\r末尾 MoonBit"
+  let terms = @moonprose.check_terminology(source)
+  let spacing = @moonprose.check_spacing(source)
+  assert_eq(terms.map(term => (term.start, term.end, term.line, term.column)), [
+    (10, 16, 3, 5),
+    (23, 30, 5, 3),
+  ])
+  assert_eq(spacing.map(hit => (hit.offset, hit.line, hit.column)), [
+    (10, 3, 5),
+    (16, 3, 11),
+    (23, 5, 3),
+  ])
+  assert_eq(@moonprose.fix_prose(source), fixed)
+  assert_eq(@moonprose.fix_prose(fixed), fixed)
+  inspect(
+    @moonprose.prose_diff(source),
+    content="--- before\n+++ after\n@@ -3 +3 @@\n-📝使用github开发\n+📝使用 GitHub 开发\n@@ -5 +5 @@\n-末尾moonbit\n\\ No newline at end of file\n+末尾 MoonBit\n\\ No newline at end of file\n",
+  )
+}
+
+///|
+test "CRLF-terminated last line has no missing-newline marker" {
+  let source = "使用github开发\r\n"
+  assert_eq(@moonprose.fix_prose(source), "使用 GitHub 开发\r\n")
+  assert_eq(
+    @moonprose.prose_diff(source),
+    "--- before\n+++ after\n@@ -1 +1 @@\n-使用github开发\n+使用 GitHub 开发\n",
+  )
+}

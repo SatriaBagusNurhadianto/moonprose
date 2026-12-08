@@ -26,4 +26,6 @@ moon run cmd/main -- fix examples/spacing.md /tmp/moonprose-fixed.md
 
 `diff` 只显示拟议的排版改动，不修改原文件。`fix` 需要一个尚不存在的输出路径，不覆盖原文件。再次检查修复后的文件应无这些排版告警。
 
+`diff` 按逻辑行输出统一差异。需要保留输入文件的 CRLF 或混合行尾时，请使用 `fix` 导出。
+
 术语规则覆盖 GitHub、MoonBit、JavaScript、TypeScript 和 macOS。只修正文中的独立词，域名、路径、代码和链接不做术语替换。运行 `moon run cmd/main -- check examples/terminology.md` 可查看仅术语大小写不符的报告。

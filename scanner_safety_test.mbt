@@ -1,0 +1,48 @@
+///|
+test "spacing and terminology leave protected Markdown intact" {
+  let protected_markup = [
+    "- a\n  - 中文English github\n  使用github开发", "| 中文English | github |\n| --- | --- |\n| 使用github开发 | 中文Node20 |",
+    "中文English | github\n--- | ---\n使用github开发 | 中文Node20", "| 中文English | github |",
+    "> 中文English\n> 使用github开发\n>\n> 中文Node20", "# 中文English github",
+    "使用github开发\n===", "中文\\*English github", "中文\\[a\\] github",
+    "`中文English github`", "```md\n中文English github\n\n使用github开发\n```",
+    "~~~md\n中文English github\n\n使用github开发\n~~~", "    中文English github",
+    "  中文English github", "[中文English github](./中文English)", "![中文English github](./中文English.png)",
+    "[中文English github][repo]\n\n[repo]: ./中文English", "<https://example.org/中文English/github>",
+    "https://example.org/中文English/github", "[[中文English github|使用github开发]]",
+    "$中文English github$", "$$中文English github$$", "$$\n中文English github\n\n使用github开发\n$$",
+    "<span title=\"中文English github\">使用github开发</span>", "<div>\n中文English github\n</div>",
+    "<!--\n中文English github\n\n使用github开发\n-->",
+  ]
+  for markup in protected_markup {
+    let source = markup + "\n\n正文github开发"
+    assert_eq(@moonprose.fix_prose(source), markup + "\n\n正文 GitHub 开发")
+  }
+}
+
+///|
+test "leading YAML and TOML metadata stay intact with BOM and CRLF" {
+  for delimiter in ["---", "+++"] {
+    for ending in ["\n", "\r\n", "\r"] {
+      for bom in ["", "\u{FEFF}"] {
+        let metadata = "\{bom}\{delimiter} \{ending}title: 中文English github\{ending}\{ending}使用github开发\{ending}\{delimiter}\t\{ending}"
+        assert_eq(
+          @moonprose.fix_prose(metadata + "正文github开发"),
+          metadata + "正文 GitHub 开发",
+        )
+      }
+    }
+  }
+}
+
+///|
+test "unclosed frontmatter prevents all edits" {
+  for
+    source in [
+      "---\ntitle: 中文English\n\n使用github开发", "+++\r\ntitle = \"中文English\"\r\n\r\n使用github开发",
+      "\u{FEFF}+++\rtitle = \"中文English\"\r\r使用github开发",
+    ] {
+    assert_true(@moonprose.prose_ranges(source).is_empty())
+    assert_eq(@moonprose.fix_prose(source), source)
+  }
+}

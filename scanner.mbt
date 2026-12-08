@@ -6,36 +6,82 @@ pub(all) struct ProseRange {
 }
 
 ///|
+/// Returns the content end and the next line start for LF, CRLF or CR.
+fn line_bounds(source : String, start : Int32) -> (Int32, Int32) {
+  let mut end = start
+  while end < source.length() {
+    match source.code_unit_at(end) {
+      '\n' => return (end, end + 1)
+      '\r' => {
+        let next = end + 1
+        if next < source.length() && source.code_unit_at(next) == '\n' {
+          return (end, next + 1)
+        }
+        return (end, next)
+      }
+      _ => end = end + 1
+    }
+  }
+  (end, end)
+}
+
+///|
+fn markdown_start(source : String) -> Int32? {
+  let start = if source.has_prefix("\u{FEFF}") { 1 } else { 0 }
+  let (end, next) = line_bounds(source, start)
+  let first = source[start:end].trim_end(chars=" \t").to_owned()
+  if !first.has_prefix("---") && !first.has_prefix("+++") {
+    return Some(start)
+  }
+  if first != "---" && first != "+++" {
+    return None
+  }
+  let mut line = next
+  while line < source.length() {
+    let (end, next) = line_bounds(source, line)
+    if source[line:end].trim_end(chars=" \t").to_owned() == first {
+      return Some(next)
+    }
+    line = next
+  }
+  None
+}
+
+///|
 /// Returns conservative top-level prose ranges. Uncertain syntax stays read-only.
 pub fn prose_ranges(source : String) -> Array[ProseRange] {
   let ranges : Array[ProseRange] = []
-  let parsed = @markdown.parse(source, wikilinks=true).document
-  if (source.has_prefix("---") || source.has_prefix("\u{FEFF}---")) &&
-    parsed.frontmatter is None {
-    return ranges
-  }
+  // The Markdown parser only recognizes a subset of YAML frontmatter.
+  guard markdown_start(source) is Some(start) else { return ranges }
+  let body = source[start:].to_owned()
+  let parsed = @markdown.parse(body, wikilinks=true).document
   for block in parsed.children {
     let (children, block_span) = match block {
       @markdown.Paragraph(children~, span~, ..) => (children, span)
       _ => continue
     }
     if block_span.from < 0 ||
-      block_span.to > source.length() ||
+      block_span.to > body.length() ||
       block_span.from >= block_span.to {
       continue
     }
-    let raw = source[block_span.from:block_span.to]
-      .trim_end(chars="\r\n")
-      .to_owned()
-    if raw.has_prefix(" ") ||
-      raw.has_prefix("\t") ||
-      raw.contains("\n") ||
-      raw.contains("\r") {
+    // Paragraph spans start after the indentation in the parser's CST.
+    if block_span.from > 0 &&
+      body.code_unit_at(block_span.from - 1) != '\n' &&
+      body.code_unit_at(block_span.from - 1) != '\r' {
       continue
     }
-    // Inline math and raw HTML are not reliably represented as protected
-    // container nodes by every Markdown dialect. Defer the whole block.
-    if raw.contains("$") || raw.contains("<") || raw.contains("\\") {
+    let raw = body[block_span.from:block_span.to]
+      .trim_end(chars="\r\n")
+      .to_owned()
+    if raw.contains("\n") || raw.contains("\r") {
+      continue
+    }
+    // Leave ambiguous inline math, HTML, escapes and standalone pipe rows intact.
+    if raw.contains("$") ||
+      raw.contains("<") ||
+      raw.contains("\\") ||
+      raw.contains("|") {
       continue
     }
     for child in children {
@@ -52,8 +98,8 @@ pub fn prose_ranges(source : String) -> Array[ProseRange] {
             !content.contains("]") &&
             !content.contains("`") {
             ranges.push({
-              start: block_span.from + span.from,
-              end: block_span.from + span.to,
+              start: start + block_span.from + span.from,
+              end: start + block_span.from + span.to,
             })
           }
         _ => ()
