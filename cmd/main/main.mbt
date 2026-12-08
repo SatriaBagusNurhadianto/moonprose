@@ -1,8 +1,14 @@
 ///|
 priv enum Command {
-  Check
+  Check(ReportFormat)
   Diff
   Fix(String)
+}
+
+///|
+priv enum ReportFormat {
+  Text
+  Json
 }
 
 ///|
@@ -19,6 +25,7 @@ fn parse_args(
   guard args.length() >= 2 else { return Err("Missing command") }
   let paths : Array[String] = []
   let mut filter = All
+  let mut format : ReportFormat? = None
   let mut index = 2
   while index < args.length() {
     let arg = args[index]
@@ -27,11 +34,25 @@ fn parse_args(
       paths.push(arg)
       continue
     }
-    if arg != "--lines" && arg != "--changed-from" {
-      return Err("Unknown option: \{arg}")
-    }
-    guard filter is All else {
-      return Err("Use at most one of --lines and --changed-from")
+    match arg {
+      "--format" | "--json" => {
+        guard args[1] == "check" else {
+          return Err("\{arg} is only available for check")
+        }
+        guard format is None else {
+          return Err("Use at most one of --format and --json")
+        }
+        if arg == "--json" {
+          format = Some(Json)
+          continue
+        }
+      }
+      "--lines" | "--changed-from" => {
+        guard filter is All else {
+          return Err("Use at most one of --lines and --changed-from")
+        }
+      }
+      _ => return Err("Unknown option: \{arg}")
     }
     guard index < args.length() &&
       !args[index].has_prefix("--") &&
@@ -40,17 +61,23 @@ fn parse_args(
     }
     let value = args[index]
     index = index + 1
-    if arg == "--lines" {
-      match @moonprose.parse_line_spec(value) {
-        Ok(lines) => filter = Lines(lines)
-        Err(message) => return Err(message)
-      }
-    } else {
-      filter = ChangedFrom(value)
+    match arg {
+      "--lines" =>
+        match @moonprose.parse_line_spec(value) {
+          Ok(lines) => filter = Lines(lines)
+          Err(message) => return Err(message)
+        }
+      "--format" =>
+        format = match value {
+          "text" => Some(Text)
+          "json" => Some(Json)
+          _ => return Err("Invalid format '\{value}': expected text or json")
+        }
+      _ => filter = ChangedFrom(value)
     }
   }
   let command = match (args[1], paths.length()) {
-    ("check", 1) => Check
+    ("check", 1) => Check(format.unwrap_or(Text))
     ("diff", 1) => Diff
     ("fix", 2) => Fix(paths[1])
     _ => return Err("Invalid command or number of paths")
@@ -62,7 +89,10 @@ fn parse_args(
 fn usage_error(message : String) -> Unit {
   println(message)
   println(
-    "Usage: moon run cmd/main -- {check|diff} FILE.md [--lines SPEC | --changed-from DIFF_FILE]",
+    "Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--format text|json | --json]",
+  )
+  println(
+    "       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE]",
   )
   println(
     "       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE]",
@@ -124,13 +154,17 @@ fn main {
     }
   }
   match command {
-    Check => {
+    Check(format) => {
       let issues = match allowed {
         None => @moonprose.check_prose(source)
         Some(lines) => @moonprose.check_prose_lines(source, lines)
       }
-      for issue in issues {
-        println("\{path}:\{issue.line}:\{issue.column}: \{issue.message}")
+      match format {
+        Text =>
+          for issue in issues {
+            println("\{path}:\{issue.line}:\{issue.column}: \{issue.message}")
+          }
+        Json => println(@moonprose.format_diagnostics_json(path, issues))
       }
       if !issues.is_empty() {
         @sys.exit(1)

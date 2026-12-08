@@ -16,6 +16,8 @@ pub fn fix_prose_lines(String, Array[Int32]) -> String
 
 pub fn fix_spacing(String) -> String
 
+pub fn format_diagnostics_json(String, Array[Diagnostic]) -> String
+
 pub fn parse_line_spec(String) -> Result[Array[Int32], String]
 
 pub fn parse_unified_diff_added_lines(String, String) -> Array[Int32]
