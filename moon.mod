@@ -11,3 +11,7 @@ license = "MIT"
 preferred_target = "native"
 
 description = "Conservative Chinese typography checks for Markdown."
+
+import {
+  "mizchi/markdown@0.8.4",
+}

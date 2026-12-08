@@ -4,9 +4,15 @@ package "Waysyou/moonprose"
 // Values
 pub fn project_name() -> String
 
+pub fn prose_ranges(String) -> Array[ProseRange]
+
 // Errors
 
 // Types and methods
+pub(all) struct ProseRange {
+  start : Int32
+  end : Int32
+}
 
 // Type aliases
 
