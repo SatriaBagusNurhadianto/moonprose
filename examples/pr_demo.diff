@@ -1,0 +1,12 @@
+diff --git a/examples/pr_demo.md b/examples/pr_demo.md
+index eed9af0..e6aa4f1 100644
+--- a/examples/pr_demo.md
++++ b/examples/pr_demo.md
+@@ -14 +14,3 @@ owner: release-team
+-查看发布检查项。
++在github上查看3个检查项。
++
++用moonbit构建工具生成2份产物。
+@@ -17 +19 @@ owner: release-team
+-echo "github产物1份"
++echo "github产物2份"

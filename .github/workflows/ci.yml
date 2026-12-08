@@ -11,32 +11,111 @@ jobs:
       - uses: actions/checkout@v4
       - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
       - run: moon update
+      - run: moon fmt --check
       - run: moon check --deny-warn
+      - run: moon build --debug --target native
       - run: moon test
-      - name: Check the runnable example
+      - name: Verify spacing, terminology, and PR review through the native CLI
+        shell: bash
         run: |
-          code=0
-          moon run cmd/main -- check examples/spacing.md > diagnostics.txt || code=$?
-          test "$code" -eq 1
-          grep -F 'examples/spacing.md:1:4: missing CJK spacing' diagnostics.txt
-      - name: Verify preview and export agree
-        run: |
-          set -e
-          tmp=$(mktemp -d)
-          moon run cmd/main -- diff examples/spacing.md > "$tmp/changes.patch"
-          moon run cmd/main -- fix examples/spacing.md "$tmp/fixed.md"
-          cp examples/spacing.md "$tmp/patched.md"
-          patch -s "$tmp/patched.md" "$tmp/changes.patch"
-          cmp "$tmp/patched.md" "$tmp/fixed.md"
-          moon run cmd/main -- check "$tmp/fixed.md"
-      - name: Check terminology without editing the input
-        run: |
-          set -e
-          tmp=$(mktemp -d)
-          code=0
-          moon run cmd/main -- check examples/terminology.md > "$tmp/check.txt" || code=$?
-          test "$code" -eq 1
-          grep -F 'examples/terminology.md:1:3: use GitHub' "$tmp/check.txt"
-          moon run cmd/main -- fix examples/terminology.md "$tmp/fixed.md"
-          grep -Fx '用 GitHub 维护 MoonBit 文档。网址 github.com 不需要修改。' "$tmp/fixed.md"
-          moon run cmd/main -- check "$tmp/fixed.md"
+          "${PYTHON:-python3}" -B - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import tempfile
+
+          binary = Path("_build/native/debug/build/cmd/main/main").resolve()
+          if os.name == "nt":
+              binary = binary.with_suffix(".exe")
+
+          def cli(status, *args, cwd=None):
+              result = subprocess.run(
+                  [binary, *args], cwd=cwd, capture_output=True, encoding="utf-8"
+              )
+              assert result.returncode == status, (args, result)
+              assert not result.stderr, (args, result.stderr)
+              return result.stdout
+
+          spacing = "examples/spacing.md"
+          terminology = "examples/terminology.md"
+          pr = "examples/pr_demo.md"
+          patch = Path("examples/pr_demo.diff").resolve()
+          options = ("--changed-from", patch)
+          originals = {name: Path(name).read_bytes() for name in (spacing, terminology, pr)}
+
+          assert "examples/spacing.md:1:4: missing CJK spacing" in cli(1, "check", spacing)
+          assert "examples/terminology.md:1:3: use GitHub" in cli(1, "check", terminology)
+
+          report = json.loads(cli(1, "check", pr, *options, "--format", "json"))
+          assert set(report) == {"file", "status", "issue_count", "issues"}, report
+          assert report["file"] == pr and report["status"] == "issues", report
+          issues = report["issues"]
+          assert report["issue_count"] == len(issues) == 10, report
+          expected = [
+              (14, 2, " "), (14, 2, "GitHub"), (14, 8, " "), (14, 11, " "), (14, 12, " "),
+              (16, 2, " "), (16, 2, "MoonBit"), (16, 9, " "), (16, 15, " "), (16, 16, " "),
+          ]
+          assert [(i["line"], i["column"], i["replacement"]) for i in issues] == expected, issues
+          source_lines = originals[pr].decode("utf-8").splitlines(keepends=True)
+          corrected = {14: "在 GitHub 上查看 3 个检查项。", 16: "用 MoonBit 构建工具生成 2 份产物。"}
+          for issue in issues:
+              assert set(issue) == {"rule", "line", "column", "start", "end", "message", "replacement"}, issue
+              prefix = "".join(source_lines[:issue["line"] - 1])
+              start = len(prefix.encode("utf-16-le")) // 2 + issue["column"] - 1
+              assert issue["start"] == start, issue
+              replacement = issue["replacement"]
+              if replacement == " ":
+                  assert issue["rule"] == "cjk-spacing" and issue["end"] == start, issue
+                  assert issue["message"] == "missing CJK spacing", issue
+              else:
+                  assert issue["rule"] == "terminology" and issue["end"] == start + len(replacement), issue
+                  assert issue["message"] == f"use {replacement}", issue
+
+          preview = ["--- before", "+++ after"]
+          for line, fixed in corrected.items():
+              original = source_lines[line - 1].rstrip("\r\n")
+              preview.extend((f"@@ -{line} +{line} @@", "-" + original, "+" + fixed))
+              source_lines[line - 1] = fixed + source_lines[line - 1][len(original):]
+          assert cli(0, "diff", pr, *options).splitlines() == preview
+
+          with tempfile.TemporaryDirectory(prefix="moonprose-") as temp:
+              tmp = Path(temp)
+              spacing_fixed = tmp / "spacing.md"
+              spacing_patch = cli(0, "diff", spacing).encode("utf-8")
+              cli(0, "fix", spacing, spacing_fixed)
+              patched = tmp / "patched.md"
+              patched.write_bytes(originals[spacing].replace(b"\r\n", b"\n"))
+              subprocess.run(["patch", "-s", patched.name], input=spacing_patch, cwd=tmp, check=True)
+              assert patched.read_bytes() == spacing_fixed.read_bytes().replace(b"\r\n", b"\n")
+              assert cli(0, "check", spacing_fixed) == ""
+
+              term_fixed = tmp / "terminology.md"
+              cli(0, "fix", terminology, term_fixed)
+              assert term_fixed.read_text(encoding="utf-8").splitlines() == [
+                  "用 GitHub 维护 MoonBit 文档。网址 github.com 不需要修改。"
+              ]
+              assert cli(0, "check", term_fixed) == ""
+
+              # Keep the diff's relative target path in the temporary directory.
+              pr_fixed = tmp / pr
+              pr_fixed.parent.mkdir()
+              pr_fixed.write_bytes(originals[pr])
+              assert json.loads(cli(1, "check", pr, *options, "--json", cwd=tmp)) == report
+              pr_fixed.unlink()
+              cli(0, "fix", pr, pr_fixed, *options)
+              fixed_bytes = "".join(source_lines).encode("utf-8")
+              assert pr_fixed.read_bytes() == fixed_bytes
+              assert json.loads(cli(0, "check", pr, *options, "--format", "json", cwd=tmp)) == {
+                  "file": pr, "status": "clean", "issue_count": 0, "issues": []
+              }
+              assert "examples/pr_demo.md:10:" in cli(1, "check", pr, cwd=tmp)
+              assert "Output already exists" in cli(2, "fix", pr, pr_fixed, *options)
+              assert pr_fixed.read_bytes() == fixed_bytes
+
+          for args in [("diff", pr, "--json"), ("check", pr, "--format", "xml"),
+                       ("check", pr, "--json", "--format", "json"), ("check", pr, "--lines", "3-1")]:
+              assert "Usage:" in cli(2, *args)
+          assert all(Path(name).read_bytes() == data for name, data in originals.items())
+          print("CLI smoke tests passed for spacing, terminology, and PR review (exit codes 0/1/2).")
+          PY
