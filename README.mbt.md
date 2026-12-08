@@ -15,3 +15,12 @@ MoonBit 十二月黑客松项目。AI 用于协助实现、测试和文档；当
 ## 扫描器边界
 
 使用 [mizchi/markdown 0.8.4](https://github.com/mizchi/markdown.mbt)（MIT）读取 Markdown 语法和原文位置。当前只处理单行顶层段落中的纯文本节点；跳过代码、链接及不确定的块。原文不通过解析器重新序列化。
+
+## 预览和导出修复
+
+```sh
+moon run cmd/main -- diff examples/spacing.md
+moon run cmd/main -- fix examples/spacing.md /tmp/moonprose-fixed.md
+```
+
+`diff` 只显示间距变化，不修改原文件。`fix` 需要一个尚不存在的输出路径，不覆盖原文件。再次检查修复后的文件应无间距告警。

@@ -10,6 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+      - run: moon update
       - run: moon check --deny-warn
       - run: moon test
       - name: Check the runnable example
@@ -18,3 +19,13 @@ jobs:
           moon run cmd/main -- check examples/spacing.md > diagnostics.txt || code=$?
           test "$code" -eq 1
           grep -F 'examples/spacing.md:1:4: missing CJK spacing' diagnostics.txt
+      - name: Verify preview and export agree
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          moon run cmd/main -- diff examples/spacing.md > "$tmp/changes.patch"
+          moon run cmd/main -- fix examples/spacing.md "$tmp/fixed.md"
+          cp examples/spacing.md "$tmp/patched.md"
+          patch -s "$tmp/patched.md" "$tmp/changes.patch"
+          cmp "$tmp/patched.md" "$tmp/fixed.md"
+          moon run cmd/main -- check "$tmp/fixed.md"

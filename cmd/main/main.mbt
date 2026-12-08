@@ -1,8 +1,24 @@
 ///|
 fn main {
   let args = @env.args()
-  if args.length() != 3 || args[1] != "check" {
-    println("Usage: moon run cmd/main -- check FILE.md")
+  if args.length() == 4 && args[1] == "fix" {
+    if @fs.path_exists(args[3]) {
+      println("Output already exists: \{args[3]}")
+      @sys.exit(2)
+      return
+    }
+    try {
+      let source = @fs.read_file_to_string(args[2])
+      @fs.write_string_to_file(args[3], @moonprose.fix_spacing(source))
+    } catch {
+      _ => {
+        println("Cannot read input or write output")
+        @sys.exit(2)
+      }
+    }
+  } else if args.length() != 3 || (args[1] != "check" && args[1] != "diff") {
+    println("Usage: moon run cmd/main -- {check|diff} FILE.md")
+    println("       moon run cmd/main -- fix FILE.md NEW_FILE.md")
     @sys.exit(2)
   } else {
     let path = args[2]
@@ -12,6 +28,13 @@ fn main {
         @sys.exit(2)
         return
       }
+    }
+    if args[1] == "diff" {
+      let patch = @moonprose.spacing_diff(source)
+      if !patch.is_empty() {
+        println(patch[0:patch.length() - 1])
+      }
+      return
     }
     let issues = @moonprose.check_spacing(source)
     for issue in issues {

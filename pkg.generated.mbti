@@ -4,9 +4,13 @@ package "Waysyou/moonprose"
 // Values
 pub fn check_spacing(String) -> Array[SpacingIssue]
 
+pub fn fix_spacing(String) -> String
+
 pub fn project_name() -> String
 
 pub fn prose_ranges(String) -> Array[ProseRange]
+
+pub fn spacing_diff(String) -> String
 
 // Errors
 
