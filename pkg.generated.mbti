@@ -22,6 +22,8 @@ pub fn parse_line_spec(String) -> Result[Array[Int32], String]
 
 pub fn parse_unified_diff_added_lines(String, String) -> Array[Int32]
 
+pub fn parse_unified_diff_added_lines_strict(String, String) -> Result[Array[Int32], String]
+
 pub fn project_name() -> String
 
 pub fn prose_diff(String) -> String

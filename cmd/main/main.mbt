@@ -150,7 +150,18 @@ fn main {
           return
         }
       }
-      Some(@moonprose.parse_unified_diff_added_lines(diff, diff_target(path)))
+      match
+        @moonprose.parse_unified_diff_added_lines_strict(
+          diff,
+          diff_target(path),
+        ) {
+        Ok(lines) => Some(lines)
+        Err(message) => {
+          println("Invalid diff file '\{diff_file}': \{message}")
+          @sys.exit(2)
+          return
+        }
+      }
     }
   }
   match command {

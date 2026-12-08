@@ -112,6 +112,23 @@ jobs:
               assert "Output already exists" in cli(2, "fix", pr, pr_fixed, *options)
               assert pr_fixed.read_bytes() == fixed_bytes
 
+              truncated = tmp / "truncated.diff"
+              truncated.write_bytes(
+                  f"--- a/{pr}\n+++ b/{pr}\n@@ -14 +14,2 @@\n"
+                  "-查看发布检查项。\n+在github上查看3个检查项。\n".encode("utf-8")
+              )
+              bad_options = ("--changed-from", truncated)
+              rejected_output = tmp / "rejected.md"
+              for args in (
+                  ("check", pr, *bad_options, "--format", "json"),
+                  ("diff", pr, *bad_options),
+                  ("fix", pr, rejected_output, *bad_options),
+              ):
+                  error = cli(2, *args)
+                  assert "Invalid diff file" in error and "Truncated hunk" in error, error
+                  assert '"clean"' not in error, error
+              assert not rejected_output.exists()
+
           for args in [("diff", pr, "--json"), ("check", pr, "--format", "xml"),
                        ("check", pr, "--json", "--format", "json"), ("check", pr, "--lines", "3-1")]:
               assert "Usage:" in cli(2, *args)

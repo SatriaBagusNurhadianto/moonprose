@@ -208,11 +208,31 @@ fn DiffHunk::consume(self : DiffHunk, line : StringView) -> Bool {
 ///|
 /// Extracts new-side additions from complete unified diff hunks. Use a path
 /// relative to the diff root for an exact match. Absolute input paths can
-/// match the longest new-side path on a component boundary.
+/// match the longest new-side path on a component boundary. Malformed hunks
+/// are skipped for compatibility.
 pub fn parse_unified_diff_added_lines(
   diff_text : String,
   target_path : String,
 ) -> Array[Int32] {
+  parse_diff_added_lines(diff_text, target_path, strict=false).unwrap_or([])
+}
+
+///|
+/// Extracts added lines using the same path matching rules, but rejects
+/// malformed or incomplete hunks in the matching file.
+pub fn parse_unified_diff_added_lines_strict(
+  diff_text : String,
+  target_path : String,
+) -> Result[Array[Int32], String] {
+  parse_diff_added_lines(diff_text, target_path, strict=true)
+}
+
+///|
+fn parse_diff_added_lines(
+  diff_text : String,
+  target_path : String,
+  strict~ : Bool,
+) -> Result[Array[Int32], String] {
   let target = normalize_diff_path(target_path)
   let absolute = target_path.has_prefix("/") ||
     target_path.has_prefix("\\") ||
@@ -228,9 +248,13 @@ pub fn parse_unified_diff_added_lines(
   let mut matching_file = false
   let mut hunk : DiffHunk? = None
   let lines : @set.Set[Int32] = @set.Set([])
-  for raw in diff_text.split("\n") {
+  let text = diff_text[:].strip_suffix("\n").unwrap_or(diff_text[:])
+  let mut line_number = 0
+  for raw in text.split("\n") {
+    line_number = line_number + 1
     let line = raw.strip_suffix("\r").unwrap_or(raw)
     if hunk is Some(pending) {
+      // A removed or added line can itself look like a file header.
       if pending.consume(line) {
         if pending.old_left == 0 && pending.new_left == 0 {
           if matching_file {
@@ -241,6 +265,9 @@ pub fn parse_unified_diff_added_lines(
           hunk = None
         }
         continue
+      }
+      if strict && matching_file {
+        return Err("Invalid or interrupted hunk at diff line \{line_number}")
       }
       hunk = None
     }
@@ -258,9 +285,17 @@ pub fn parse_unified_diff_added_lines(
       }
     } else if line.has_prefix("@@ ") {
       hunk = parse_hunk_header(line)
+      if strict && matching_file && hunk is None {
+        return Err("Invalid hunk header at diff line \{line_number}")
+      }
     }
+  }
+  if strict && matching_file && hunk is Some(pending) {
+    return Err(
+      "Truncated hunk at end of diff: expected \{pending.old_left} more old-side and \{pending.new_left} more new-side lines",
+    )
   }
   let ordered = lines.to_array()
   ordered.sort()
-  ordered
+  Ok(ordered)
 }

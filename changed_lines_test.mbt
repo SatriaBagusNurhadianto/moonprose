@@ -49,6 +49,14 @@ test "diff parser tracks new-side coordinates with renames, context and deletion
   ])
   assert_eq(@moonprose.parse_unified_diff_added_lines(diff, "docs/old.md"), [])
   assert_eq(@moonprose.parse_unified_diff_added_lines(diff, "topic.md"), [])
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_strict(diff, "docs/topic.md"),
+    Ok([3, 4, 21, 22]),
+  )
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_strict(diff, "other.md"),
+    Ok([1, 2, 9]),
+  )
 }
 
 ///|
@@ -62,5 +70,68 @@ test "diff parser handles Git-quoted UTF-8 names and ignores incomplete hunks" {
   assert_eq(
     @moonprose.parse_unified_diff_added_lines(only_deleted, "docs/readme.md"),
     [],
+  )
+}
+
+///|
+test "strict diff parser rejects an unfinished target hunk at EOF" {
+  let diff = "+++ b/topic.md\n@@ -1 +1,2 @@\n-old\n+first"
+  for ending in ["", "\n", "\r\n"] {
+    guard @moonprose.parse_unified_diff_added_lines_strict(
+        diff + ending,
+        "topic.md",
+      )
+      is Err(message) else {
+      fail("Expected a truncated hunk error")
+    }
+    assert_true(message.has_prefix("Truncated hunk"))
+  }
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_strict(diff, "absent.md"),
+    Ok([]),
+  )
+}
+
+///|
+test "strict diff parser rejects boundaries within a target hunk" {
+  for
+    (hunk, boundary) in [
+      ("@@ -1 +1,2 @@", "diff --git a/other.md b/other.md"),
+      ("@@ -1 +1,2 @@", "--- a/other.md"),
+      ("@@ -1,2 +1 @@", "+++ b/other.md"),
+      ("@@ -1 +1,2 @@", "@@ -4 +5 @@"),
+    ] {
+    let diff = "+++ b/topic.md\n\{hunk}\n-old\n+first\n\{boundary}\n"
+    assert_eq(
+      @moonprose.parse_unified_diff_added_lines_strict(diff, "topic.md"),
+      Err("Invalid or interrupted hunk at diff line 5"),
+    )
+  }
+}
+
+///|
+test "strict diff parser rejects an invalid target hunk header" {
+  let diff = "+++ b/topic.md\n@@ -1 +bad @@\n-old\n+new\n"
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_strict(diff, "topic.md"),
+    Err("Invalid hunk header at diff line 2"),
+  )
+}
+
+///|
+test "strict diff parser rejects an unexpected line in a target hunk" {
+  let diff = "+++ b/topic.md\n@@ -1 +1,2 @@\n-old\n+first\nunprefixed text\n+second\n"
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_strict(diff, "topic.md"),
+    Err("Invalid or interrupted hunk at diff line 5"),
+  )
+}
+
+///|
+test "strict diff parser accepts zero-context replacements, insertions and deletions" {
+  let diff = "+++ b/topic.md\n@@ -1 +1 @@\n-old\n+new\n@@ -2,0 +3,2 @@\n+one\n+two\n@@ -4 +5,0 @@\n-removed\n"
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_strict(diff, "topic.md"),
+    Ok([1, 3, 4]),
   )
 }
