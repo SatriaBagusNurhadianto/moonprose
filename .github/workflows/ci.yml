@@ -20,14 +20,13 @@ jobs:
         run: |
           "${PYTHON:-python3}" -B - <<'PY'
           import json
-          import os
           from pathlib import Path
           import subprocess
           import tempfile
 
-          binary = Path("_build/native/debug/build/cmd/main/main").resolve()
-          if os.name == "nt":
-              binary = binary.with_suffix(".exe")
+          binary = Path("_build/native/debug/build/cmd/main/main.exe").resolve()
+          if not binary.exists():
+              binary = binary.with_suffix("")
 
           def cli(status, *args, cwd=None):
               result = subprocess.run(
