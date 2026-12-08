@@ -1,0 +1,13 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Waysyou/moonprose"
+
+// Values
+pub fn project_name() -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

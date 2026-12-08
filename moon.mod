@@ -1,0 +1,13 @@
+name = "Waysyou/moonprose"
+
+version = "0.1.0"
+
+readme = "README.md"
+
+repository = "https://github.com/Waysyou/moonprose"
+
+license = "MIT"
+
+preferred_target = "native"
+
+description = "Conservative Chinese typography checks for Markdown."
