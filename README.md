@@ -92,4 +92,4 @@ PR 示例在第 14、16 行报告 10 个问题。第 19 行也在 diff 内，处
 
 ## 开发与验证
 
-本项目为 MoonBit 十二月黑客松作品。人工设定功能边界和验收标准，AI 辅助编写代码、测试与文档。上述检查和 CLI 断言已在本地 Windows 实测通过。GitHub Actions 工作流在 `ubuntu-latest` 配置了构建、测试和三份示例的真实 CLI 验收。此次本地提交尚无对应的 GitHub Actions 运行结果。[CI 工作流](.github/workflows/ci.yml)
+本项目为 MoonBit 十二月黑客松作品。人工设定功能边界和验收标准，AI 辅助编写代码、测试与文档。上述检查和 CLI 断言已在本地 Windows 与 GitHub Actions（`ubuntu-latest`，见 [CI 工作流](.github/workflows/ci.yml)）验证通过。
