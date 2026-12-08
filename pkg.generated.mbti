@@ -2,6 +2,8 @@
 package "Waysyou/moonprose"
 
 // Values
+pub fn check_spacing(String) -> Array[SpacingIssue]
+
 pub fn project_name() -> String
 
 pub fn prose_ranges(String) -> Array[ProseRange]
@@ -12,6 +14,12 @@ pub fn prose_ranges(String) -> Array[ProseRange]
 pub(all) struct ProseRange {
   start : Int32
   end : Int32
+}
+
+pub(all) struct SpacingIssue {
+  offset : Int32
+  line : Int32
+  column : Int32
 }
 
 // Type aliases
