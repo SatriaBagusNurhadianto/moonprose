@@ -20,11 +20,19 @@ fn latin_or_digit(c : Int32) -> Bool {
 
 ///|
 pub fn check_spacing(source : String) -> Array[SpacingIssue] {
+  spacing_in_ranges(source, prose_ranges(source))
+}
+
+///|
+fn spacing_in_ranges(
+  source : String,
+  ranges : Array[ProseRange],
+) -> Array[SpacingIssue] {
   let found : Array[SpacingIssue] = []
   let mut previous_line_start = 0
   let mut cursor = 0
   let mut line = 1
-  for range in prose_ranges(source) {
+  for range in ranges {
     for i in (range.start + 1)..<range.end {
       let left = source.code_unit_at(i - 1).to_int()
       let right = source.code_unit_at(i).to_int()

@@ -44,11 +44,19 @@ fn preferred_term(token : String) -> String? {
 ///|
 /// Treat filenames, domains, paths and compound identifiers as whole tokens.
 pub fn check_terminology(source : String) -> Array[TermIssue] {
+  terminology_in_ranges(source, prose_ranges(source))
+}
+
+///|
+fn terminology_in_ranges(
+  source : String,
+  ranges : Array[ProseRange],
+) -> Array[TermIssue] {
   let found : Array[TermIssue] = []
   let mut cursor = 0
   let mut line_start = 0
   let mut line = 1
-  for range in prose_ranges(source) {
+  for range in ranges {
     let mut i = range.start
     while i < range.end {
       if term_boundary(source.code_unit_at(i).to_int()) {
@@ -91,23 +99,4 @@ pub fn check_terminology(source : String) -> Array[TermIssue] {
     }
   }
   found
-}
-
-///|
-pub fn fix_prose(source : String) -> String {
-  let terms = check_terminology(source)
-  let out = StringBuilder()
-  let mut previous = 0
-  for issue in terms {
-    out.write_string(source[previous:issue.start].to_owned())
-    out.write_string(issue.expected)
-    previous = issue.end
-  }
-  out.write_string(source[previous:].to_owned())
-  fix_spacing(out.to_string())
-}
-
-///|
-pub fn prose_diff(source : String) -> String {
-  diff_sources(source, fix_prose(source))
 }

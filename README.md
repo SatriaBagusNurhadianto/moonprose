@@ -29,3 +29,14 @@ moon run cmd/main -- fix examples/spacing.md /tmp/moonprose-fixed.md
 `diff` 按逻辑行输出统一差异。需要保留输入文件的 CRLF 或混合行尾时，请使用 `fix` 导出。
 
 术语规则覆盖 GitHub、MoonBit、JavaScript、TypeScript 和 macOS。只修正文中的独立词，域名、路径、代码和链接不做术语替换。运行 `moon run cmd/main -- check examples/terminology.md` 可查看仅术语大小写不符的报告。
+
+## 仅处理指定行或 PR 改动行
+
+```sh
+moon run cmd/main -- check examples/spacing.md --lines 1,3-5
+git diff -U0 --output=pr.diff BASE...HEAD
+moon run cmd/main -- diff examples/spacing.md --changed-from pr.diff
+moon run cmd/main -- fix examples/spacing.md spacing-fixed.md --changed-from pr.diff
+```
+
+`--lines` 接受从 1 开始的行号和闭区间，最多选择 100 万个不同的行号。`--changed-from` 读取 UTF-8 统一 diff 中目标文件的新侧 `+` 行，包括替换后的行。请传入以 diff 路径根目录为基准的文件名，并使用与 diff 新侧对应的 UTF-8 Markdown。两个参数互斥。目标文件没有新增或修改行时，`check` 和 `diff` 无输出，`fix` 原样导出。

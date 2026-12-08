@@ -1,4 +1,46 @@
 ///|
+pub fn fix_prose(source : String) -> String {
+  apply_diagnostics(source, check_prose(source))
+}
+
+///|
+pub fn fix_prose_lines(source : String, allowed_lines : Array[Int32]) -> String {
+  apply_diagnostics(source, check_prose_lines(source, allowed_lines))
+}
+
+///|
+fn apply_diagnostics(
+  source : String,
+  diagnostics : Array[Diagnostic],
+) -> String {
+  if diagnostics.is_empty() {
+    return source
+  }
+  let out = StringBuilder()
+  let mut previous = 0
+  for issue in diagnostics {
+    out.write_string(source[previous:issue.start].to_owned())
+    out.write_string(issue.replacement)
+    previous = issue.end
+  }
+  out.write_string(source[previous:].to_owned())
+  out.to_string()
+}
+
+///|
+pub fn prose_diff(source : String) -> String {
+  diff_sources(source, fix_prose(source))
+}
+
+///|
+pub fn prose_diff_lines(
+  source : String,
+  allowed_lines : Array[Int32],
+) -> String {
+  diff_sources(source, fix_prose_lines(source, allowed_lines))
+}
+
+///|
 /// Apply just the verified ASCII-space insertions. Copy all other code units.
 pub fn fix_spacing(source : String) -> String {
   let out = StringBuilder()

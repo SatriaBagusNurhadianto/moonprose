@@ -1,3 +1,6 @@
 import {
   "mizchi/markdown",
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/set",
 }

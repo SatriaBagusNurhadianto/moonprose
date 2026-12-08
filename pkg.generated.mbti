@@ -2,17 +2,29 @@
 package "Waysyou/moonprose"
 
 // Values
+pub fn check_prose(String) -> Array[Diagnostic]
+
+pub fn check_prose_lines(String, Array[Int32]) -> Array[Diagnostic]
+
 pub fn check_spacing(String) -> Array[SpacingIssue]
 
 pub fn check_terminology(String) -> Array[TermIssue]
 
 pub fn fix_prose(String) -> String
 
+pub fn fix_prose_lines(String, Array[Int32]) -> String
+
 pub fn fix_spacing(String) -> String
+
+pub fn parse_line_spec(String) -> Result[Array[Int32], String]
+
+pub fn parse_unified_diff_added_lines(String, String) -> Array[Int32]
 
 pub fn project_name() -> String
 
 pub fn prose_diff(String) -> String
+
+pub fn prose_diff_lines(String, Array[Int32]) -> String
 
 pub fn prose_ranges(String) -> Array[ProseRange]
 
@@ -21,6 +33,16 @@ pub fn spacing_diff(String) -> String
 // Errors
 
 // Types and methods
+pub(all) struct Diagnostic {
+  rule : String
+  line : Int32
+  column : Int32
+  start : Int32
+  end : Int32
+  message : String
+  replacement : String
+}
+
 pub(all) struct ProseRange {
   start : Int32
   end : Int32
