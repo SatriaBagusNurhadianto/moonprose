@@ -16,9 +16,9 @@ moonprose 是用 MoonBit 编写的中文 Markdown 排版检查器，适合在提
 
 ## 当前支持范围
 
-仅检查和修复 UTF-8 Markdown 中**顶层单行正文段落的直接纯文本**。间距规则在相邻汉字与 ASCII 英文字母或数字之间插入一个空格。术语规则只处理正文中可确认边界的 GitHub、MoonBit、JavaScript、TypeScript 和 macOS，保留域名、文件路径与复合标识符中的拼写。
+默认检查和修复 UTF-8 Markdown 中**顶层单行正文段落的直接纯文本**。间距规则在相邻汉字与 ASCII 英文字母或数字之间插入一个空格。术语规则只处理正文中可确认边界的 GitHub、MoonBit、JavaScript、TypeScript 和 macOS，保留域名、文件路径与复合标识符中的拼写。
 
-标题、表格单元格、列表项（含嵌套列表）、引用块和多行折行段落均跳过。YAML / TOML frontmatter、围栏和缩进代码块、行内代码、链接及图片内容保持原样。含 `$`、`<`、反斜杠或竖线而可能混有数学公式、HTML、转义或表格语法的段落也会整段跳过。首部疑似 frontmatter 且没有闭合时，扫描会跳过整份文件。
+默认跳过标题。表格单元格、列表项（含嵌套列表）、引用块和多行折行段落均跳过。YAML / TOML frontmatter、围栏和缩进代码块、行内代码、链接及图片内容保持原样。含 `$`、`<`、反斜杠或竖线而可能混有数学公式、HTML、转义或表格语法的段落也会整段跳过。首部疑似 frontmatter 且没有闭合时，扫描会跳过整份文件。
 
 `fix` 复制原文的其余片段，保留原有行尾，包括 CRLF 和混合行尾。`diff` 按逻辑行输出零上下文统一差异。
 
@@ -27,7 +27,7 @@ moonprose 是用 MoonBit 编写的中文 Markdown 排版检查器，适合在提
 从仓库根目录运行。三个子命令均支持按全文件或选定行处理。
 
 ```text
-moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE] [--format text|json | --json]
+moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE] [--headings] [--format text|json | --json]
 moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE]
 moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE]
 ```
@@ -37,10 +37,13 @@ moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF
 | `--lines SPEC` | 选择从 1 开始的行号和闭区间，例如 `1,3-5`。最多选择 100 万个不同的行号。 |
 | `--changed-from DIFF_FILE` | 从 UTF-8 统一 diff 中匹配目标文件，只选择新侧 `+` 行，包括替换后的行。全文仍参与 Markdown 解析。 |
 | `--dict FILE` | UTF-8 团队术语词典，每行写一个期望拼法，例如 `OpenAI` 或 `NodeJS`。可用空行和以 `#` 开头的注释。 |
+| `--headings` | 仅用于 `check`。额外报告顶层单行纯文本 ATX 标题（`#` 到 `######`）的排版问题，可与词典和行过滤一起用。 |
 | `--format text\|json` | 仅用于 `check`，默认为 `text`，每个问题输出一行。输入与行过滤参数均有效时，JSON 模式输出一个报告对象。 |
 | `--json` | 等同于 `--format json`。仅用于 `check`。 |
 
 词典条目须以 ASCII 字母开头，只包含 ASCII 字母和数字。匹配时忽略英文字母大小写，团队词典对同一术语优先于内置规则。词典中大小写不同的重复条目会报错。词典可与行过滤参数一起使用，正文扫描的保护规则仍然适用。
+
+标题改动可能改变 Markdown 锚点。`--headings` 只报告问题，供评审人员核对链接后处理。带链接、代码、强调等行内结构的标题，以及用下一行的 `===` 或 `---` 标记的 Setext 标题，继续跳过。
 
 两种行过滤参数互斥。`--format` 和 `--json` 合计最多指定一次。`--changed-from` 应使用与 diff 新侧对应的文件内容和相对路径。可用 `git diff -U0` 生成统一 diff。补丁未包含目标路径，或匹配的 hunk 均有效且没有新增或修改行时，`check` 报告 0 个问题，`diff` 无输出，`fix` 原样导出。
 

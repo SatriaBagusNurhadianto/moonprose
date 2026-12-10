@@ -50,14 +50,24 @@ fn markdown_start(source : String) -> Int32? {
 ///|
 /// Returns conservative top-level prose ranges. Uncertain syntax stays read-only.
 pub fn prose_ranges(source : String) -> Array[ProseRange] {
+  prose_ranges_for_check(source, false)
+}
+
+///|
+fn prose_ranges_for_check(
+  source : String,
+  headings : Bool,
+) -> Array[ProseRange] {
   let ranges : Array[ProseRange] = []
   // The Markdown parser only recognizes a subset of YAML frontmatter.
   guard markdown_start(source) is Some(start) else { return ranges }
   let body = source[start:].to_owned()
   let parsed = @markdown.parse(body, wikilinks=true).document
   for block in parsed.children {
-    let (children, block_span) = match block {
-      @markdown.Paragraph(children~, span~, ..) => (children, span)
+    let (children, block_span, heading_level) = match block {
+      @markdown.Paragraph(children~, span~, ..) => (children, span, 0)
+      @markdown.Heading(children~, span~, level~, style=Atx, ..) if headings =>
+        (children, span, level)
       _ => continue
     }
     if block_span.from < 0 ||
@@ -84,13 +94,31 @@ pub fn prose_ranges(source : String) -> Array[ProseRange] {
       raw.contains("|") {
       continue
     }
+    let content_start = if heading_level > 0 {
+      // Headings opt in only when the parser found a single direct text token.
+      guard children is [@markdown.Text(..)] && heading_level < raw.length() else {
+        continue
+      }
+      let marker = String::make(heading_level, '#')
+      guard raw.has_prefix(marker) else { continue }
+      let mut at = heading_level
+      while at < raw.length() &&
+            (raw.code_unit_at(at) == ' ' || raw.code_unit_at(at) == '\t') {
+        at = at + 1
+      }
+      guard at > heading_level else { continue }
+      at
+    } else {
+      0
+    }
+    let inline = raw[content_start:]
     for child in children {
       match child {
         @markdown.Text(content~, span~) =>
           if span.from >= 0 &&
-            span.to <= raw.length() &&
+            span.to <= inline.length() &&
             span.from < span.to &&
-            raw[span.from:span.to].to_owned() == content &&
+            inline[span.from:span.to].to_owned() == content &&
             !content.contains("://") &&
             !content.contains("www.") &&
             !content.contains("@") &&
@@ -98,8 +126,8 @@ pub fn prose_ranges(source : String) -> Array[ProseRange] {
             !content.contains("]") &&
             !content.contains("`") {
             ranges.push({
-              start: start + block_span.from + span.from,
-              end: start + block_span.from + span.to,
+              start: start + block_span.from + content_start + span.from,
+              end: start + block_span.from + content_start + span.to,
             })
           }
         _ => ()

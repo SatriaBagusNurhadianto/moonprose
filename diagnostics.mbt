@@ -20,11 +20,12 @@ pub fn check_prose_with(
   source : String,
   dictionary? : TermDictionary,
   allowed_lines? : Array[Int32],
+  headings~ : Bool = false,
 ) -> Array[Diagnostic] {
   if allowed_lines is Some(lines) && lines.is_empty() {
     return []
   }
-  let ranges = prose_ranges(source)
+  let ranges = prose_ranges_for_check(source, headings)
   let diagnostics : Array[Diagnostic] = []
   for issue in spacing_in_ranges(source, ranges) {
     diagnostics.push({

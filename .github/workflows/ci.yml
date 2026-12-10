@@ -124,6 +124,17 @@ jobs:
               assert "duplicate dictionary term" in cli(2, "fix", terminology, invalid, "--dict", dictionary)
               assert not invalid.exists()
 
+              heading_doc = tmp / "heading.md"
+              heading_bytes = "# 用github发版 ##\r\n\r\n~~~md\r\n# 中文github\r\n~~~\r\n".encode("utf-8")
+              heading_doc.write_bytes(heading_bytes)
+              assert not cli(0, "check", heading_doc)
+              heading_report = json.loads(cli(1, "check", heading_doc, "--headings", "--json"))
+              assert [issue["line"] for issue in heading_report["issues"]] == [1, 1, 1]
+              assert "only available for check" in cli(2, "diff", heading_doc, "--headings")
+              heading_out = tmp / "heading-out.md"
+              assert "only available for check" in cli(2, "fix", heading_doc, heading_out, "--headings")
+              assert heading_doc.read_bytes() == heading_bytes and not heading_out.exists()
+
               truncated = tmp / "truncated.diff"
               truncated.write_bytes(
                   f"--- a/{pr}\n+++ b/{pr}\n@@ -14 +14,2 @@\n"

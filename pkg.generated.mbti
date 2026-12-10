@@ -6,7 +6,7 @@ pub fn check_prose(String) -> Array[Diagnostic]
 
 pub fn check_prose_lines(String, Array[Int32]) -> Array[Diagnostic]
 
-pub fn check_prose_with(String, dictionary? : TermDictionary, allowed_lines? : Array[Int32]) -> Array[Diagnostic]
+pub fn check_prose_with(String, dictionary? : TermDictionary, allowed_lines? : Array[Int32], headings? : Bool) -> Array[Diagnostic]
 
 pub fn check_spacing(String) -> Array[SpacingIssue]
 
