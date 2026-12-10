@@ -21,12 +21,13 @@ priv enum LineFilter {
 ///|
 fn parse_args(
   args : Array[String],
-) -> Result[(Command, String, LineFilter, String?), String] {
+) -> Result[(Command, String, LineFilter, String?, Bool), String] {
   guard args.length() >= 2 else { return Err("Missing command") }
   let paths : Array[String] = []
   let mut filter = All
   let mut format : ReportFormat? = None
   let mut dictionary : String? = None
+  let mut headings = false
   let mut index = 2
   while index < args.length() {
     let arg = args[index]
@@ -52,6 +53,14 @@ fn parse_args(
         guard filter is All else {
           return Err("Use at most one of --lines and --changed-from")
         }
+      }
+      "--headings" => {
+        guard args[1] == "check" else {
+          return Err("--headings is only available for check")
+        }
+        guard !headings else { return Err("Use at most one --headings") }
+        headings = true
+        continue
       }
       "--dict" => {
         guard dictionary is None else { return Err("Use at most one --dict") }
@@ -87,14 +96,14 @@ fn parse_args(
     ("fix", 2) => Fix(paths[1])
     _ => return Err("Invalid command or number of paths")
   }
-  Ok((command, paths[0], filter, dictionary))
+  Ok((command, paths[0], filter, dictionary, headings))
 }
 
 ///|
 fn usage_error(message : String) -> Unit {
   println(message)
   println(
-    "Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE] [--format text|json | --json]",
+    "Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE] [--headings] [--format text|json | --json]",
   )
   println(
     "       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE]",
@@ -123,7 +132,8 @@ fn diff_target(path : String) -> String {
 
 ///|
 fn main {
-  let (command, path, filter, dictionary_file) = match parse_args(@env.args()) {
+  let (command, path, filter, dictionary_file, headings) = match
+    parse_args(@env.args()) {
     Ok(options) => options
     Err(message) => {
       usage_error(message)
@@ -193,6 +203,7 @@ fn main {
         source,
         dictionary?,
         allowed_lines?=allowed,
+        headings~,
       )
       match format {
         Text =>

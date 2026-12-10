@@ -46,3 +46,34 @@ test "unclosed frontmatter prevents all edits" {
     assert_eq(@moonprose.fix_prose(source), source)
   }
 }
+
+///|
+test "opt-in plain ATX headings preserve default scope and precise UTF-16 offsets" {
+  let source = "# 📝用github发布 ##\r\n\r\n## 说明Node20"
+  assert_true(@moonprose.check_prose(source).is_empty())
+  let issues = @moonprose.check_prose_with(source, headings=true)
+  inspect(issues.length(), content="4")
+  let term = issues[1]
+  assert_eq(term.line, 1)
+  assert_eq(term.column, 6)
+  assert_eq(source[term.start:term.end].to_owned(), "github")
+  let selected = @moonprose.check_prose_with(source, headings=true, allowed_lines=[
+    3,
+  ])
+  assert_eq(selected.length(), 1)
+  assert_eq(selected[0].line, 3)
+  assert_eq(@moonprose.fix_prose(source), source)
+}
+
+///|
+test "heading mode skips nested, ambiguous and styled Markdown headings" {
+  for
+    source in [
+      "> # 中文github", "    # 中文github", "- # 中文github", "~~~md\n# 中文github\n~~~",
+      "中文github\n===", "# `中文github`", "# 中文github [链接](./a.md)",
+      "# 中文github **重点**", "# 中文github $x$", "# 中文github <b>", "# 中文\\github",
+      "# 中文github | 示例", "---\ntitle: 中文github\n---",
+    ] {
+    assert_true(@moonprose.check_prose_with(source, headings=true).is_empty())
+  }
+}
