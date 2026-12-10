@@ -21,11 +21,12 @@ priv enum LineFilter {
 ///|
 fn parse_args(
   args : Array[String],
-) -> Result[(Command, String, LineFilter), String] {
+) -> Result[(Command, String, LineFilter, String?), String] {
   guard args.length() >= 2 else { return Err("Missing command") }
   let paths : Array[String] = []
   let mut filter = All
   let mut format : ReportFormat? = None
+  let mut dictionary : String? = None
   let mut index = 2
   while index < args.length() {
     let arg = args[index]
@@ -52,6 +53,9 @@ fn parse_args(
           return Err("Use at most one of --lines and --changed-from")
         }
       }
+      "--dict" => {
+        guard dictionary is None else { return Err("Use at most one --dict") }
+      }
       _ => return Err("Unknown option: \{arg}")
     }
     guard index < args.length() &&
@@ -73,6 +77,7 @@ fn parse_args(
           "json" => Some(Json)
           _ => return Err("Invalid format '\{value}': expected text or json")
         }
+      "--dict" => dictionary = Some(value)
       _ => filter = ChangedFrom(value)
     }
   }
@@ -82,20 +87,20 @@ fn parse_args(
     ("fix", 2) => Fix(paths[1])
     _ => return Err("Invalid command or number of paths")
   }
-  Ok((command, paths[0], filter))
+  Ok((command, paths[0], filter, dictionary))
 }
 
 ///|
 fn usage_error(message : String) -> Unit {
   println(message)
   println(
-    "Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--format text|json | --json]",
+    "Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE] [--format text|json | --json]",
   )
   println(
-    "       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE]",
+    "       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE]",
   )
   println(
-    "       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE]",
+    "       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE]",
   )
   @sys.exit(2)
 }
@@ -118,7 +123,7 @@ fn diff_target(path : String) -> String {
 
 ///|
 fn main {
-  let (command, path, filter) = match parse_args(@env.args()) {
+  let (command, path, filter, dictionary_file) = match parse_args(@env.args()) {
     Ok(options) => options
     Err(message) => {
       usage_error(message)
@@ -164,12 +169,31 @@ fn main {
       }
     }
   }
+  let dictionary = match dictionary_file {
+    None => None
+    Some(path) => {
+      let content = @utf8.decode(@fs.read_file_to_bytes(path), ignore_bom=true) catch {
+        _ => {
+          usage_error("Cannot read dictionary: \{path}")
+          return
+        }
+      }
+      match @moonprose.TermDictionary::parse(content) {
+        Ok(dictionary) => Some(dictionary)
+        Err(message) => {
+          usage_error("Invalid dictionary '\{path}': \{message}")
+          return
+        }
+      }
+    }
+  }
   match command {
     Check(format) => {
-      let issues = match allowed {
-        None => @moonprose.check_prose(source)
-        Some(lines) => @moonprose.check_prose_lines(source, lines)
-      }
+      let issues = @moonprose.check_prose_with(
+        source,
+        dictionary?,
+        allowed_lines?=allowed,
+      )
       match format {
         Text =>
           for issue in issues {
@@ -182,19 +206,21 @@ fn main {
       }
     }
     Diff => {
-      let patch = match allowed {
-        None => @moonprose.prose_diff(source)
-        Some(lines) => @moonprose.prose_diff_lines(source, lines)
-      }
+      let patch = @moonprose.prose_diff_with(
+        source,
+        dictionary?,
+        allowed_lines?=allowed,
+      )
       if !patch.is_empty() {
         println(patch[0:patch.length() - 1])
       }
     }
     Fix(output) => {
-      let fixed = match allowed {
-        None => @moonprose.fix_prose(source)
-        Some(lines) => @moonprose.fix_prose_lines(source, lines)
-      }
+      let fixed = @moonprose.fix_prose_with(
+        source,
+        dictionary?,
+        allowed_lines?=allowed,
+      )
       @fs.write_string_to_file(output, fixed) catch {
         _ => {
           println("Cannot write \{output}")

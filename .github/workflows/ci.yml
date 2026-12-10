@@ -112,6 +112,18 @@ jobs:
               assert "Output already exists" in cli(2, "fix", pr, pr_fixed, *options)
               assert pr_fixed.read_bytes() == fixed_bytes
 
+              dictionary = tmp / "team.txt"
+              dictionary.write_text("Github\n", encoding="utf-8")
+              assert "use Github" in cli(1, "check", terminology, "--dict", dictionary)
+              assert "Github" in cli(0, "diff", terminology, "--dict", dictionary)
+              team_fixed = tmp / "team-fixed.md"
+              cli(0, "fix", terminology, team_fixed, "--dict", dictionary)
+              assert "Github" in team_fixed.read_text(encoding="utf-8")
+              dictionary.write_text("Github\ngithub\n", encoding="utf-8")
+              invalid = tmp / "invalid.md"
+              assert "duplicate dictionary term" in cli(2, "fix", terminology, invalid, "--dict", dictionary)
+              assert not invalid.exists()
+
               truncated = tmp / "truncated.diff"
               truncated.write_bytes(
                   f"--- a/{pr}\n+++ b/{pr}\n@@ -14 +14,2 @@\n"

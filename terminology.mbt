@@ -30,8 +30,55 @@ fn term_boundary(c : Int32) -> Bool {
 }
 
 ///|
-fn preferred_term(token : String) -> String? {
-  match token.to_lower() {
+pub struct TermDictionary {
+  terms : Map[String, String]
+}
+
+///|
+/// Parse one preferred ASCII spelling per line. Empty and comment lines are ignored.
+pub fn TermDictionary::parse(text : String) -> Result[TermDictionary, String] {
+  let terms : Map[String, String] = Map([])
+  let mut number = 0
+  let mut start = if text.has_prefix("\u{FEFF}") { 1 } else { 0 }
+  while start < text.length() {
+    let (end, next) = line_bounds(text, start)
+    let term = text[start:end].trim(chars=" \t").to_owned()
+    start = next
+    number = number + 1
+    if term.is_empty() || term.has_prefix("#") {
+      continue
+    }
+    for i in 0..<term.length() {
+      let c = term.code_unit_at(i).to_int()
+      let letter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
+      let digit = c >= 48 && c <= 57
+      if !letter && !(i > 0 && digit) {
+        return Err(
+          "Line \{number}: expected a term with ASCII letters and digits, starting with a letter",
+        )
+      }
+    }
+    let key = term.to_lower()
+    if terms.contains(key) {
+      return Err("Line \{number}: duplicate dictionary term '\{term}'")
+    }
+    terms.set(key, term)
+  }
+  Ok({ terms, })
+}
+
+///|
+fn preferred_term(token : String, dictionary : TermDictionary?) -> String? {
+  for i in 0..<token.length() {
+    if token.code_unit_at(i).to_int() >= 128 {
+      return None
+    }
+  }
+  let key = token.to_lower()
+  if dictionary is Some(dict) && dict.terms.get(key) is Some(preferred) {
+    return Some(preferred)
+  }
+  match key {
     "github" => Some("GitHub")
     "moonbit" => Some("MoonBit")
     "javascript" => Some("JavaScript")
@@ -51,6 +98,7 @@ pub fn check_terminology(source : String) -> Array[TermIssue] {
 fn terminology_in_ranges(
   source : String,
   ranges : Array[ProseRange],
+  dictionary? : TermDictionary,
 ) -> Array[TermIssue] {
   let found : Array[TermIssue] = []
   let mut cursor = 0
@@ -69,7 +117,7 @@ fn terminology_in_ranges(
       }
       let token = source[start:i].to_owned()
       // All supported spellings are ASCII and have the same length as their corrections.
-      let expected = match preferred_term(token) {
+      let expected = match preferred_term(token, dictionary) {
         Some(expected) if expected != token &&
           expected.length() == token.length() => expected
         _ => continue
