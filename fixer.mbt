@@ -9,6 +9,27 @@ pub fn fix_prose_lines(source : String, allowed_lines : Array[Int32]) -> String 
 }
 
 ///|
+pub fn fix_prose_with(
+  source : String,
+  dictionary? : TermDictionary,
+  allowed_lines? : Array[Int32],
+) -> String {
+  apply_diagnostics(
+    source,
+    check_prose_with(source, dictionary?, allowed_lines?),
+  )
+}
+
+///|
+pub fn prose_diff_with(
+  source : String,
+  dictionary? : TermDictionary,
+  allowed_lines? : Array[Int32],
+) -> String {
+  diff_sources(source, fix_prose_with(source, dictionary?, allowed_lines?))
+}
+
+///|
 fn apply_diagnostics(
   source : String,
   diagnostics : Array[Diagnostic],

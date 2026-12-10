@@ -17,3 +17,25 @@ test "a casing-only problem has a real line and UTF-16 column" {
   inspect(issues[0].column, content="6")
   inspect(issues[0].expected, content="GitHub")
 }
+
+///|
+test "team dictionary overrides casing and respects Markdown and line filters" {
+  guard @moonprose.TermDictionary::parse(
+      "\u{FEFF}# team terms\r\nOpenAI\r\nGithub\r\n",
+    )
+    is Ok(dictionary) else {
+    fail("Expected a valid dictionary")
+  }
+  let source = "用 openai 和 GITHUB。\r\n\r\n旧 OPENAI。 `openai` [openai](https://openai.com)"
+  assert_eq(
+    @moonprose.fix_prose_with(source, dictionary~, allowed_lines=[1]),
+    "用 OpenAI 和 Github。\r\n\r\n旧 OPENAI。 `openai` [openai](https://openai.com)",
+  )
+}
+
+///|
+test "team dictionary rejects unsafe and duplicate spellings" {
+  for text in ["OpenAI\nopenai", "Open.AI", "Open AI", "5G"] {
+    assert_true(@moonprose.TermDictionary::parse(text) is Err(_))
+  }
+}
