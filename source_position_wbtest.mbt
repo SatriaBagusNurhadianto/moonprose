@@ -9,11 +9,11 @@ test "source positions count CRLF, CR, LF and UTF-16 offsets consistently" {
 }
 
 ///|
-test "current character class boundaries are explicit" {
-  for code in [0x3400, 0x9FFF, 0xF900] {
+test "spacing character class boundaries are explicit" {
+  for code in [0x3005, 0x3007, 0x3400, 0x9FFF, 0xF900, 0x20000, 0x2A6DF] {
     assert_true(han(code))
   }
-  for code in [0x3005, 0x3007, 0x20000, 0x3042, 0xAC00] {
+  for code in [0x3006, 0x3042, 0xAC00, 0x1FFFF, 0x2A6E0] {
     assert_false(han(code))
   }
   for code in [0x41, 0x7A, 0x39] {

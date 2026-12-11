@@ -8,9 +8,12 @@ pub(all) struct SpacingIssue {
 
 ///|
 fn han(c : Int32) -> Bool {
+  c == 0x3005 ||
+  c == 0x3007 ||
   (c >= 0x3400 && c <= 0x4DBF) ||
   (c >= 0x4E00 && c <= 0x9FFF) ||
-  (c >= 0xF900 && c <= 0xFAFF)
+  (c >= 0xF900 && c <= 0xFAFF) ||
+  (c >= 0x20000 && c <= 0x2A6DF)
 }
 
 ///|
@@ -31,14 +34,17 @@ fn spacing_in_ranges(
   let found : Array[SpacingIssue] = []
   let position = SourcePosition::new(source)
   for range in ranges {
-    for i in (range.start + 1)..<range.end {
-      let left = source.code_unit_at(i - 1).to_int()
-      let right = source.code_unit_at(i).to_int()
+    let mut left = 0
+    let mut offset = range.start
+    for ch in source[range.start:range.end] {
+      let right = ch.to_int()
       if (han(left) && latin_or_digit(right)) ||
         (latin_or_digit(left) && han(right)) {
-        let (line, column) = position.at(i)
-        found.push({ offset: i, line, column, })
+        let (line, column) = position.at(offset)
+        found.push({ offset, line, column, })
       }
+      left = right
+      offset = offset + ch.utf16_len()
     }
   }
   found
