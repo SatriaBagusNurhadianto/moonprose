@@ -28,13 +28,13 @@ jobs:
           if not binary.exists():
               binary = binary.with_suffix("")
 
-          def cli(status, *args, cwd=None):
+          def cli(status, *args, cwd=None, raw=False):
               result = subprocess.run(
-                  [binary, *args], cwd=cwd, capture_output=True, encoding="utf-8"
+                  [binary, *args], cwd=cwd, capture_output=True
               )
               assert result.returncode == status, (args, result)
               assert not result.stderr, (args, result.stderr)
-              return result.stdout
+              return result.stdout if raw else result.stdout.decode("utf-8").replace("\r\n", "\n")
 
           spacing = "examples/spacing.md"
           terminology = "examples/terminology.md"
@@ -81,13 +81,21 @@ jobs:
           with tempfile.TemporaryDirectory(prefix="moonprose-") as temp:
               tmp = Path(temp)
               spacing_fixed = tmp / "spacing.md"
-              spacing_patch = cli(0, "diff", spacing).encode("utf-8")
+              spacing_patch = cli(0, "diff", spacing, raw=True)
               cli(0, "fix", spacing, spacing_fixed)
               patched = tmp / "patched.md"
               patched.write_bytes(originals[spacing])
-              subprocess.run(["patch", "-s", patched.name], input=spacing_patch, cwd=tmp, check=True)
+              subprocess.run(["patch", "--binary", "-s", patched.name], input=spacing_patch, cwd=tmp, check=True)
               assert patched.read_bytes() == spacing_fixed.read_bytes()
               assert cli(0, "check", spacing_fixed) == ""
+
+              crlf_source = tmp / "windows.md"
+              crlf_source.write_bytes("中文English。\r\n".encode("utf-8"))
+              crlf_patch = cli(0, "diff", crlf_source, raw=True)
+              assert crlf_patch.startswith(b"--- before\n+++ after\n")
+              assert b"\r\r\n" not in crlf_patch
+              subprocess.run(["patch", "--binary", "-s", crlf_source.name], input=crlf_patch, cwd=tmp, check=True)
+              assert crlf_source.read_bytes() == "中文 English。\r\n".encode("utf-8")
 
               term_fixed = tmp / "terminology.md"
               cli(0, "fix", terminology, term_fixed)
