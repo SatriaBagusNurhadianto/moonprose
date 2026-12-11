@@ -13,6 +13,11 @@ jobs:
       - run: moon update
       - run: moon fmt --check
       - run: moon check --deny-warn
+      - name: Verify committed MoonBit interfaces
+        run: |
+          moon info
+          git diff --exit-code -- '*.mbti'
+          test -z "$(git ls-files --others --exclude-standard -- '*.mbti')"
       - run: moon build --debug --target native
       - run: moon test
       - name: Verify spacing, terminology, and PR review through the native CLI
@@ -142,6 +147,11 @@ jobs:
               heading_out = tmp / "heading-out.md"
               assert "only available for check" in cli(2, "fix", heading_doc, heading_out, "--headings")
               assert heading_doc.read_bytes() == heading_bytes and not heading_out.exists()
+
+              absent = tmp / "unrelated.diff"
+              absent.write_text("--- a/other.md\n+++ b/other.md\n@@ -1 +1 @@\n-old\n+new\n", encoding="utf-8")
+              absent_report = json.loads(cli(0, "check", pr, "--changed-from", absent, "--json"))
+              assert absent_report["status"] == "clean" and absent_report["issues"] == []
 
               truncated = tmp / "truncated.diff"
               truncated.write_bytes(
