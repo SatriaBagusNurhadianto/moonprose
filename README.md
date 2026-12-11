@@ -66,7 +66,7 @@ git apply --unidiff-zero spacing.patch
 | `1` | `check` 发现问题，适用于 text 和 JSON 模式。 |
 | `2` | 用法错误、非法行号范围、目标文件的 hunk 损坏或截断、严格模式未匹配到完整的目标补丁块、读取或写入文件失败，或 `fix` 拒绝覆盖已有路径。 |
 
-JSON 报告含 `file`、`status`、`issue_count` 和 `issues`。每条问题含 `rule`（`cjk-spacing` 或 `terminology`）、`line`、`column`、`start`、`end`、`message` 和 `replacement`。`line` 和 `column` 从 1 开始，列号按 UTF-16 单元计数。`start` 和 `end` 是原文中从 0 开始的半开区间 `[start, end)`，也按 UTF-16 单元计数。插入空格时两者相等。没有问题时，`status` 为 `clean`、`issue_count` 为 `0`、`issues` 为 `[]`。有问题时，`status` 为 `issues`。退出码 `2` 的错误信息为文本。
+JSON 报告含 `file`、`status`、`issue_count` 和 `issues`。每条问题含 `rule`（`cjk-spacing` 或 `terminology`）、`line`、`column`、`start`、`end`、`message` 和 `replacement`。`line` 和 `column` 从 1 开始，列号按 UTF-16 单元计数。`start` 和 `end` 是原文中从 0 开始的半开区间 `[start, end)`，也按 UTF-16 单元计数。插入空格时两者相等。没有问题时，`status` 为 `clean`、`issue_count` 为 `0`、`issues` 为 `[]`。有问题时，`status` 为 `issues`。退出码 `2` 的文本错误写入标准错误流（stderr），标准输出（stdout）为空。
 
 ## 本地复现
 

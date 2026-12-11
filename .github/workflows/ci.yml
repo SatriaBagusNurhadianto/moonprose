@@ -39,8 +39,13 @@ jobs:
                   [binary, *args], cwd=cwd, capture_output=True
               )
               assert result.returncode == status, (args, result)
-              assert not result.stderr, (args, result.stderr)
-              return result.stdout if raw else result.stdout.decode("utf-8").replace("\r\n", "\n")
+              if status == 2:
+                  assert not result.stdout and result.stderr, (args, result)
+                  output = result.stderr
+              else:
+                  assert not result.stderr, (args, result.stderr)
+                  output = result.stdout
+              return output if raw else output.decode("utf-8").replace("\r\n", "\n")
 
           spacing = "examples/spacing.md"
           terminology = "examples/terminology.md"
@@ -164,7 +169,7 @@ jobs:
                       [binary, "fix", large_source, recovered], capture_output=True,
                       preexec_fn=limit_output_size, timeout=10,
                   )
-                  assert failure.returncode == 2 and b"Cannot write" in failure.stdout, failure
+                  assert failure.returncode == 2 and not failure.stdout and b"Cannot write" in failure.stderr, failure
                   assert not recovered.exists() and not list(tmp.glob(".moonprose-*.tmp"))
                   cli(0, "fix", large_source, recovered)
                   assert recovered.read_bytes() == (("中文 A " * 4096).rstrip() + "\n").encode("utf-8")
@@ -234,6 +239,9 @@ jobs:
           for args in [("diff", pr, "--json"), ("check", pr, "--format", "xml"),
                        ("check", pr, "--json", "--format", "json"), ("check", pr, "--lines", "3-1")]:
               assert "Usage:" in cli(2, *args)
+          assert "Cannot read" in cli(2, "check", "missing.md", "--json")
+          assert "Cannot read diff file" in cli(2, "diff", pr, "--changed-from", "missing.diff")
+          assert "Cannot read dictionary" in cli(2, "check", pr, "--dict", "missing.txt", "--json")
           assert all(Path(name).read_bytes() == data for name, data in originals.items())
           print("CLI smoke tests passed for spacing, terminology, and PR review (exit codes 0/1/2).")
           PY

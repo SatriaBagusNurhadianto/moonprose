@@ -114,18 +114,20 @@ fn parse_args(
 }
 
 ///|
-fn usage_error(message : String) -> Unit {
-  println(message)
-  println(
-    "Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--headings] [--format text|json | --json]",
-  )
-  println(
-    "       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]",
-  )
-  println(
-    "       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]",
-  )
+async fn cli_error(message : String) -> Unit {
+  @io.Writer::write(@stdio.stderr, @utf8.encode(message + "\n")) catch {
+    _ => () // Keep the exit status even if stderr is closed.
+  }
   @sys.exit(2)
+}
+
+///|
+async fn usage_error(message : String) -> Unit {
+  let usage =
+    #|Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--headings] [--format text|json | --json]
+    #|       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]
+    #|       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]
+  cli_error(message + "\n" + usage)
 }
 
 ///|
@@ -170,14 +172,12 @@ async fn main {
     }
   }
   if command is Fix(output) && @fs.path_exists(output) {
-    println("Output already exists: \{output}")
-    @sys.exit(2)
+    cli_error("Output already exists: \{output}")
     return
   }
   let source = @utf8.decode(@fs.read_file_to_bytes(path)) catch {
     _ => {
-      println("Cannot read \{path}")
-      @sys.exit(2)
+      cli_error("Cannot read \{path}")
       return
     }
   }
@@ -203,8 +203,7 @@ async fn main {
       match parsed {
         Ok(lines) => Some(lines)
         Err(message) => {
-          println("Invalid diff file '\{diff_file}': \{message}")
-          @sys.exit(2)
+          cli_error("Invalid diff file '\{diff_file}': \{message}")
           return
         }
       }
@@ -275,10 +274,7 @@ async fn main {
         allowed_lines?=allowed,
       )
       write_new_file(output, fixed) catch {
-        _ => {
-          println("Cannot write \{output}")
-          @sys.exit(2)
-        }
+        _ => cli_error("Cannot write \{output}")
       }
     }
   }
