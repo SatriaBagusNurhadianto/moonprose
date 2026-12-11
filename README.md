@@ -20,7 +20,7 @@ moonprose 是用 MoonBit 编写的中文 Markdown 排版检查器，适合在提
 
 默认跳过标题。表格单元格、列表项（含嵌套列表）、引用块和多行折行段落均跳过。YAML / TOML frontmatter、围栏和缩进代码块、行内代码、链接及图片内容保持原样。含 `$`、`<`、反斜杠或竖线而可能混有数学公式、HTML、转义或表格语法的段落也会整段跳过。首部疑似 frontmatter 且没有闭合时，扫描会跳过整份文件。
 
-`fix` 复制原文的其余片段，保留原有行尾，包括 CRLF 和混合行尾。`diff` 按逻辑行输出零上下文统一差异。
+`fix` 复制原文的其余片段，保留原有行尾，包括 CRLF 和混合行尾。`diff` 输出零上下文统一差异。
 
 ## CLI
 
@@ -49,6 +49,16 @@ moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF
 两种行过滤参数互斥。`--format` 和 `--json` 合计最多指定一次。`--changed-from` 应使用与 diff 新侧对应的文件内容和相对路径。可用 `git diff -U0` 生成统一 diff。默认模式下，补丁未包含目标路径，或匹配的 hunk 均有效且没有新增或修改行时，`check` 报告 0 个问题，`diff` 无输出，`fix` 原样导出。
 
 如果 CI 明确要求检查某个改动过的文件，可添加 `--require-target`。匹配到目标文件但只删除其中的行时，仍按零条变更行处理。
+
+在 Git 仓库根目录生成和应用补丁。选择当前目录下的文件，补丁头会记录相对路径，支持中文和空格。下面用 Bash 或 Git Bash 运行，先验证再应用。
+
+```bash
+moon run cmd/main -- diff examples/spacing.md > spacing.patch
+git apply --check --unidiff-zero spacing.patch
+git apply --unidiff-zero spacing.patch
+```
+
+补丁按生成时的文件内容和行号应用。遇到空输出代表没有改动。当前目录外的文件或含 `..` 路径段的输入仍可预览差异，需要应用时请从仓库根目录传入规范的相对路径。
 
 | 退出码 | 含义 |
 | --- | --- |

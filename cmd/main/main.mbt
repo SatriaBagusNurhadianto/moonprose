@@ -145,6 +145,21 @@ fn diff_target(path : String) -> String {
 }
 
 ///|
+fn patch_path(path : String) -> String? {
+  guard @env.current_dir() is Some(cwd) else { return None }
+  let separator = @path.sep.to_string()
+  let slash_path = path.replace_all(old=separator, new="/")
+  // Collapsing '..' may select a different file if it follows a symlink.
+  guard !slash_path.split("/").any(part => part == "..") else { return None }
+  let relative = @path.Path(path).relative(base=@path.Path(cwd))
+  let target = relative.0.replace_all(old=separator, new="/")
+  guard !relative.is_absolute() && !target.has_prefix("../") else {
+    return None
+  }
+  Some(target)
+}
+
+///|
 async fn main {
   let (command, path, filter, dictionary_file, headings) = match
     parse_args(@env.args()) {
@@ -233,11 +248,21 @@ async fn main {
       }
     }
     Diff => {
-      let patch = @moonprose.prose_diff_with(
-        source,
-        dictionary?,
-        allowed_lines?=allowed,
-      )
+      let patch = match patch_path(path) {
+        Some(path) =>
+          @moonprose.prose_diff_for_path(
+            source,
+            path,
+            dictionary?,
+            allowed_lines?=allowed,
+          )
+        None =>
+          @moonprose.prose_diff_with(
+            source,
+            dictionary?,
+            allowed_lines?=allowed,
+          )
+      }
       if !patch.is_empty() {
         // Write binary UTF-8 so the terminal does not translate diff line endings.
         @io.Writer::write(@stdio.stdout, @utf8.encode(patch))

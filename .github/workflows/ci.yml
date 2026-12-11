@@ -77,7 +77,7 @@ jobs:
                   assert issue["rule"] == "terminology" and issue["end"] == start + len(replacement), issue
                   assert issue["message"] == f"use {replacement}", issue
 
-          preview = ["--- before", "+++ after"]
+          preview = [f'--- "a/{pr}"', f'+++ "b/{pr}"']
           for line, fixed in corrected.items():
               original = source_lines[line - 1].rstrip("\r\n")
               preview.extend((f"@@ -{line} +{line} @@", "-" + original, "+" + fixed))
@@ -86,22 +86,46 @@ jobs:
 
           with tempfile.TemporaryDirectory(prefix="moonprose-") as temp:
               tmp = Path(temp)
+              subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
+
+              def apply_patch(patch_bytes):
+                  command = ["git", "-c", "core.autocrlf=false", "apply", "--unidiff-zero"]
+                  subprocess.run([*command, "--check"], input=patch_bytes, cwd=tmp, check=True)
+                  subprocess.run(command, input=patch_bytes, cwd=tmp, check=True)
+
               spacing_fixed = tmp / "spacing.md"
               spacing_patch = cli(0, "diff", spacing, raw=True)
               cli(0, "fix", spacing, spacing_fixed)
-              patched = tmp / "patched.md"
+              patched = tmp / spacing
+              patched.parent.mkdir()
               patched.write_bytes(originals[spacing])
-              subprocess.run(["patch", "--binary", "-s", patched.name], input=spacing_patch, cwd=tmp, check=True)
+              apply_patch(spacing_patch)
               assert patched.read_bytes() == spacing_fixed.read_bytes()
               assert cli(0, "check", spacing_fixed) == ""
 
-              crlf_source = tmp / "windows.md"
-              crlf_source.write_bytes("中文English。\r\n".encode("utf-8"))
-              crlf_patch = cli(0, "diff", crlf_source, raw=True)
-              assert crlf_patch.startswith(b"--- before\n+++ after\n")
-              assert b"\r\r\n" not in crlf_patch
-              subprocess.run(["patch", "--binary", "-s", crlf_source.name], input=crlf_patch, cwd=tmp, check=True)
-              assert crlf_source.read_bytes() == "中文 English。\r\n".encode("utf-8")
+              patch_cases = [
+                  ("examples/中文 文档.md", "原样保留。\r\n\r\n中文English。\r\n\n末尾moonbit"),
+                  ("examples/lone-cr.md", "甲github。\r\r乙moonbit。\r"),
+              ]
+              if os.name == "posix":
+                  patch_cases.append(('examples/tab\tquote"backslash\\.md', "中文English。\n"))
+              for name, content in patch_cases:
+                  data = content.encode("utf-8")
+                  source = tmp / name
+                  source.write_bytes(data)
+                  expected_output = tmp / "expected.md"
+                  cli(0, "fix", name, expected_output, cwd=tmp)
+                  expected_bytes = expected_output.read_bytes()
+                  expected_output.unlink()
+                  decoy = tmp / source.name
+                  decoy.write_bytes(data)
+                  patch_bytes = cli(0, "diff", source, cwd=tmp, raw=True)
+                  assert patch_bytes == cli(0, "diff", "./" + name, cwd=tmp, raw=True)
+                  assert patch_bytes and b"\r\r\n" not in patch_bytes
+                  assert source.read_bytes() == data and expected_bytes != data
+                  apply_patch(patch_bytes)
+                  assert source.read_bytes() == expected_bytes and decoy.read_bytes() == data
+                  assert not cli(0, "diff", name, cwd=tmp, raw=True)
 
               term_fixed = tmp / "terminology.md"
               cli(0, "fix", terminology, term_fixed)
@@ -112,7 +136,6 @@ jobs:
 
               # Keep the diff's relative target path in the temporary directory.
               pr_fixed = tmp / pr
-              pr_fixed.parent.mkdir()
               pr_fixed.write_bytes(originals[pr])
               assert json.loads(cli(1, "check", pr, *options, "--json", cwd=tmp)) == report
               pr_fixed.unlink()
