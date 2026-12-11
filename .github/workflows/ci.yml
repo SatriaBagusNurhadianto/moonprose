@@ -13,6 +13,11 @@ jobs:
       - run: moon update
       - run: moon fmt --check
       - run: moon check --deny-warn
+      - name: Verify committed MoonBit interfaces
+        run: |
+          moon info
+          git diff --exit-code -- '*.mbti'
+          test -z "$(git ls-files --others --exclude-standard -- '*.mbti')"
       - run: moon build --debug --target native
       - run: moon test
       - name: Verify spacing, terminology, and PR review through the native CLI
@@ -20,6 +25,7 @@ jobs:
         run: |
           "${PYTHON:-python3}" -B - <<'PY'
           import json
+          import os
           from pathlib import Path
           import subprocess
           import tempfile
@@ -120,6 +126,26 @@ jobs:
               assert "Output already exists" in cli(2, "fix", pr, pr_fixed, *options)
               assert pr_fixed.read_bytes() == fixed_bytes
 
+              if os.name == "posix":
+                  import resource
+                  import signal
+
+                  def limit_output_size():
+                      signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+                      resource.setrlimit(resource.RLIMIT_FSIZE, (1024, 1024))
+
+                  large_source = tmp / "large.md"
+                  large_source.write_text(("中文A " * 4096).rstrip() + "\n", encoding="utf-8")
+                  recovered = tmp / "recovered.md"
+                  failure = subprocess.run(
+                      [binary, "fix", large_source, recovered], capture_output=True,
+                      preexec_fn=limit_output_size, timeout=10,
+                  )
+                  assert failure.returncode == 2 and b"Cannot write" in failure.stdout, failure
+                  assert not recovered.exists() and not list(tmp.glob(".moonprose-*.tmp"))
+                  cli(0, "fix", large_source, recovered)
+                  assert recovered.read_bytes() == (("中文 A " * 4096).rstrip() + "\n").encode("utf-8")
+
               dictionary = tmp / "team.txt"
               dictionary.write_text("Github\n", encoding="utf-8")
               assert "use Github" in cli(1, "check", terminology, "--dict", dictionary)
@@ -142,6 +168,11 @@ jobs:
               heading_out = tmp / "heading-out.md"
               assert "only available for check" in cli(2, "fix", heading_doc, heading_out, "--headings")
               assert heading_doc.read_bytes() == heading_bytes and not heading_out.exists()
+
+              absent = tmp / "unrelated.diff"
+              absent.write_text("--- a/other.md\n+++ b/other.md\n@@ -1 +1 @@\n-old\n+new\n", encoding="utf-8")
+              absent_report = json.loads(cli(0, "check", pr, "--changed-from", absent, "--json"))
+              assert absent_report["status"] == "clean" and absent_report["issues"] == []
 
               truncated = tmp / "truncated.diff"
               truncated.write_bytes(

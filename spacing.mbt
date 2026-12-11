@@ -29,31 +29,15 @@ fn spacing_in_ranges(
   ranges : Array[ProseRange],
 ) -> Array[SpacingIssue] {
   let found : Array[SpacingIssue] = []
-  let mut previous_line_start = 0
-  let mut cursor = 0
-  let mut line = 1
+  let position = SourcePosition::new(source)
   for range in ranges {
     for i in (range.start + 1)..<range.end {
       let left = source.code_unit_at(i - 1).to_int()
       let right = source.code_unit_at(i).to_int()
       if (han(left) && latin_or_digit(right)) ||
         (latin_or_digit(left) && han(right)) {
-        while cursor < i {
-          let current = source.code_unit_at(cursor).to_int()
-          if current == 10 ||
-            (
-              current == 13 &&
-              (
-                cursor + 1 == source.length() ||
-                source.code_unit_at(cursor + 1).to_int() != 10
-              )
-            ) {
-            line = line + 1
-            previous_line_start = cursor + 1
-          }
-          cursor = cursor + 1
-        }
-        found.push({ offset: i, line, column: i - previous_line_start + 1, })
+        let (line, column) = position.at(i)
+        found.push({ offset: i, line, column, })
       }
     }
   }

@@ -1,0 +1,76 @@
+///|
+test "valid command combinations preserve filters and output paths" {
+  guard parse_args([
+      "moonprose", "check", "--headings", "原文.md", "--dict", "词典.txt", "--lines",
+      "3,1-2", "--format", "json",
+    ])
+    is Ok((Check(Json), "原文.md", Lines(lines), Some("词典.txt"), true)) else {
+    fail("Expected a JSON check with heading, dictionary and line options")
+  }
+  assert_eq(lines, [1, 2, 3])
+  assert_true(
+    parse_args(["moonprose", "check", "doc.md"])
+    is Ok((Check(Text), "doc.md", All, None, false)),
+  )
+  assert_true(
+    parse_args(["moonprose", "diff", "--dict", "team.txt", "doc.md"])
+    is Ok((Diff, "doc.md", All, Some("team.txt"), false)),
+  )
+  assert_true(
+    parse_args([
+      "moonprose", "fix", "doc.md", "new.md", "--changed-from", "pr.diff",
+    ])
+    is Ok((Fix("new.md"), "doc.md", ChangedFrom("pr.diff"), None, false)),
+  )
+}
+
+///|
+test "argument matrix rejects incompatible, duplicate, missing and extra arguments" {
+  let cases = [
+    ([], "Missing command"),
+    (
+      ["check", "doc.md", "--format", "text", "--json"],
+      "Use at most one of --format and --json",
+    ),
+    (
+      ["check", "doc.md", "--json", "--format", "text"],
+      "Use at most one of --format and --json",
+    ),
+    (
+      ["check", "doc.md", "--lines", "1", "--changed-from", "pr.diff"],
+      "Use at most one of --lines and --changed-from",
+    ),
+    (
+      ["check", "doc.md", "--changed-from", "pr.diff", "--lines", "1"],
+      "Use at most one of --lines and --changed-from",
+    ),
+    (
+      ["fix", "doc.md", "new.md", "--headings"],
+      "--headings is only available for check",
+    ),
+    (["diff", "doc.md", "--json"], "--json is only available for check"),
+    (
+      ["check", "doc.md", "--headings", "--headings"],
+      "Use at most one --headings",
+    ),
+    (
+      ["check", "doc.md", "--dict", "a.txt", "--dict", "b.txt"],
+      "Use at most one --dict",
+    ),
+    (["check", "doc.md", "--dict", "--json"], "Missing value for --dict"),
+    (["check", "doc.md", "--dict", ""], "Missing value for --dict"),
+    (["check", "doc.md", "--format"], "Missing value for --format"),
+    (["check", "doc.md", "--lines"], "Missing value for --lines"),
+    (["check", "doc.md", "--changed-from"], "Missing value for --changed-from"),
+    (["check", "doc.md", "--typo"], "Unknown option: --typo"),
+    (["fix", "doc.md"], "Invalid command or number of paths"),
+    (["check", "doc.md", "extra.md"], "Invalid command or number of paths"),
+  ]
+  for item in cases {
+    let (args, expected) = item
+    match parse_args(["moonprose"] + args) {
+      Err(actual) => assert_eq(actual, expected)
+      Ok(_) => fail("Expected usage error: \{expected}")
+    }
+  }
+}

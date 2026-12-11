@@ -124,9 +124,7 @@ fn terminology_in_ranges(
   dictionary? : TermDictionary,
 ) -> Array[TermIssue] {
   let found : Array[TermIssue] = []
-  let mut cursor = 0
-  let mut line_start = 0
-  let mut line = 1
+  let position = SourcePosition::new(source)
   for range in ranges {
     let mut i = range.start
     while i < range.end {
@@ -145,28 +143,8 @@ fn terminology_in_ranges(
           expected.length() == token.length() => expected
         _ => continue
       }
-      while cursor < start {
-        let c = source.code_unit_at(cursor).to_int()
-        if c == 10 ||
-          (
-            c == 13 &&
-            (
-              cursor + 1 == source.length() ||
-              source.code_unit_at(cursor + 1).to_int() != 10
-            )
-          ) {
-          line = line + 1
-          line_start = cursor + 1
-        }
-        cursor = cursor + 1
-      }
-      found.push({
-        start,
-        end: i,
-        line,
-        column: start - line_start + 1,
-        expected,
-      })
+      let (line, column) = position.at(start)
+      found.push({ start, end: i, line, column, expected, })
     }
   }
   found
