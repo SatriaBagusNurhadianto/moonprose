@@ -25,6 +25,7 @@ jobs:
         run: |
           "${PYTHON:-python3}" -B - <<'PY'
           import json
+          import os
           from pathlib import Path
           import subprocess
           import tempfile
@@ -124,6 +125,26 @@ jobs:
               assert "examples/pr_demo.md:10:" in cli(1, "check", pr, cwd=tmp)
               assert "Output already exists" in cli(2, "fix", pr, pr_fixed, *options)
               assert pr_fixed.read_bytes() == fixed_bytes
+
+              if os.name == "posix":
+                  import resource
+                  import signal
+
+                  def limit_output_size():
+                      signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+                      resource.setrlimit(resource.RLIMIT_FSIZE, (1024, 1024))
+
+                  large_source = tmp / "large.md"
+                  large_source.write_text("中文A " * 4096, encoding="utf-8")
+                  recovered = tmp / "recovered.md"
+                  failure = subprocess.run(
+                      [binary, "fix", large_source, recovered], capture_output=True,
+                      preexec_fn=limit_output_size, timeout=10,
+                  )
+                  assert failure.returncode == 2 and b"Cannot write" in failure.stdout, failure
+                  assert not recovered.exists() and not list(tmp.glob(".moonprose-*.tmp"))
+                  cli(0, "fix", large_source, recovered)
+                  assert recovered.read_bytes() == ("中文 A " * 4096).encode("utf-8")
 
               dictionary = tmp / "team.txt"
               dictionary.write_text("Github\n", encoding="utf-8")
