@@ -15,4 +15,5 @@ description = "Conservative Chinese typography checks for Markdown."
 import {
   "mizchi/markdown@0.8.4",
   "moonbitlang/x@0.5.5",
+  "moonbitlang/async@0.22.5",
 }

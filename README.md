@@ -12,7 +12,7 @@ moonprose 是用 MoonBit 编写的中文 Markdown 排版检查器，适合在提
 | 未改动的历史正文（第 10 行） | 历史任务用github归档了12份旧报告。 | 原样保留 |
 | 改动的围栏代码（第 19 行） | `echo "github产物2份"` | 原样保留 |
 
-`check` 和 `diff` 只读，`fix` 导出到新文件并拒绝覆盖已有路径。目标文件的 hunk 头或正文不合法，或补丁截断导致行数不足时，三个命令都报错退出 `2`。CI 会收到失败退出码，`fix` 不会创建输出文件。
+`check` 和 `diff` 只读，`fix` 在目标目录完成临时写入后才将文件移到指定路径，拒绝覆盖已有路径。目标文件的 hunk 头或正文不合法，或补丁截断导致行数不足时，三个命令都报错退出 `2`。CI 会收到失败退出码，`fix` 不会创建输出文件。
 
 ## 当前支持范围
 
@@ -24,7 +24,7 @@ moonprose 是用 MoonBit 编写的中文 Markdown 排版检查器，适合在提
 
 ## CLI
 
-从仓库根目录运行。三个子命令均支持按全文件或选定行处理。
+从仓库根目录运行原生 CLI。三个子命令均支持按全文件或选定行处理。
 
 ```text
 moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE] [--headings] [--format text|json | --json]
@@ -107,6 +107,7 @@ PR 示例在第 14、16 行报告 10 个问题。导出后在临时目录中用�
 | moonprose | MIT，见 [LICENSE](LICENSE)。 |
 | `mizchi/markdown@0.8.4` | mizchi，MIT。解析 Markdown 和定位原文片段。[Mooncakes 发布页](https://mooncakes.io/docs/mizchi/markdown@0.8.4) |
 | `moonbitlang/x@0.5.5` | MoonBit，Apache-2.0。CLI 文件读写和进程退出。[Mooncakes 发布页](https://mooncakes.io/docs/moonbitlang/x@0.5.5) |
+| `moonbitlang/async@0.22.5` | MoonBit，Apache-2.0。CLI 独占创建临时文件，并以禁止覆盖的方式提交导出结果。[Mooncakes 发布页](https://mooncakes.io/docs/moonbitlang/async@0.22.5) |
 
 ## 开发与验证
 

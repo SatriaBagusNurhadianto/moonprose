@@ -131,7 +131,7 @@ fn diff_target(path : String) -> String {
 }
 
 ///|
-fn main {
+async fn main {
   let (command, path, filter, dictionary_file, headings) = match
     parse_args(@env.args()) {
     Ok(options) => options
@@ -223,7 +223,8 @@ fn main {
         allowed_lines?=allowed,
       )
       if !patch.is_empty() {
-        println(patch[0:patch.length() - 1])
+        // Write binary UTF-8 so the terminal does not translate diff line endings.
+        @io.Writer::write(@stdio.stdout, @utf8.encode(patch))
       }
     }
     Fix(output) => {
@@ -232,7 +233,7 @@ fn main {
         dictionary?,
         allowed_lines?=allowed,
       )
-      @fs.write_string_to_file(output, fixed) catch {
+      write_new_file(output, fixed) catch {
         _ => {
           println("Cannot write \{output}")
           @sys.exit(2)
