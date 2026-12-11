@@ -114,20 +114,20 @@ fn parse_args(
 }
 
 ///|
-fn report_error(message : String) -> Nil {
+async fn report_error(message : String) -> Unit {
   @io.Writer::write(@stdio.stderr, @utf8.encode(message + "\n"))
 }
 
 ///|
-fn usage_error(message : String) -> Unit {
-  report_error(message)
-  report_error(
+async fn usage_error(message : String) -> Unit {
+  await report_error(message)
+  await report_error(
     "Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--headings] [--format text|json | --json]",
   )
-  report_error(
+  await report_error(
     "       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]",
   )
-  report_error(
+  await report_error(
     "       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]",
   )
   @sys.exit(2)
@@ -170,18 +170,18 @@ async fn main {
     parse_args(@env.args()) {
     Ok(options) => options
     Err(message) => {
-      usage_error(message)
+      await usage_error(message)
       return
     }
   }
   if command is Fix(output) && @fs.path_exists(output) {
-    report_error("Output already exists: \{output}")
+    await report_error("Output already exists: \{output}")
     @sys.exit(2)
     return
   }
   let source = @utf8.decode(@fs.read_file_to_bytes(path)) catch {
     _ => {
-      report_error("Cannot read \{path}")
+      await report_error("Cannot read \{path}")
       @sys.exit(2)
       return
     }
@@ -195,7 +195,7 @@ async fn main {
         ignore_bom=true,
       ) catch {
         _ => {
-          usage_error("Cannot read diff file: \{diff_file}")
+          await usage_error("Cannot read diff file: \{diff_file}")
           return
         }
       }
@@ -208,7 +208,7 @@ async fn main {
       match parsed {
         Ok(lines) => Some(lines)
         Err(message) => {
-          report_error("Invalid diff file '\{diff_file}': \{message}")
+          await report_error("Invalid diff file '\{diff_file}': \{message}")
           @sys.exit(2)
           return
         }
@@ -220,14 +220,14 @@ async fn main {
     Some(path) => {
       let content = @utf8.decode(@fs.read_file_to_bytes(path), ignore_bom=true) catch {
         _ => {
-          usage_error("Cannot read dictionary: \{path}")
+          await usage_error("Cannot read dictionary: \{path}")
           return
         }
       }
       match @moonprose.TermDictionary::parse(content) {
         Ok(dictionary) => Some(dictionary)
         Err(message) => {
-          usage_error("Invalid dictionary '\{path}': \{message}")
+          await usage_error("Invalid dictionary '\{path}': \{message}")
           return
         }
       }
@@ -281,7 +281,7 @@ async fn main {
       )
       write_new_file(output, fixed) catch {
         _ => {
-          report_error("Cannot write \{output}")
+          await report_error("Cannot write \{output}")
           @sys.exit(2)
         }
       }
