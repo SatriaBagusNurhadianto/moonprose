@@ -39,6 +39,10 @@ jobs:
                   [binary, *args], cwd=cwd, capture_output=True
               )
               assert result.returncode == status, (args, result)
+              if status == 2:
+                  assert not result.stdout, (args, result.stdout)
+                  assert result.stderr, (args, result.stderr)
+                  return result.stderr.decode("utf-8").replace("\r\n", "\n")
               assert not result.stderr, (args, result.stderr)
               return result.stdout if raw else result.stdout.decode("utf-8").replace("\r\n", "\n")
 
@@ -164,7 +168,7 @@ jobs:
                       [binary, "fix", large_source, recovered], capture_output=True,
                       preexec_fn=limit_output_size, timeout=10,
                   )
-                  assert failure.returncode == 2 and b"Cannot write" in failure.stdout, failure
+                  assert failure.returncode == 2 and b"Cannot write" in failure.stderr, failure
                   assert not recovered.exists() and not list(tmp.glob(".moonprose-*.tmp"))
                   cli(0, "fix", large_source, recovered)
                   assert recovered.read_bytes() == (("中文 A " * 4096).rstrip() + "\n").encode("utf-8")

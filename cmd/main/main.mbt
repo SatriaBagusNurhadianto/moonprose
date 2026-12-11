@@ -114,15 +114,20 @@ fn parse_args(
 }
 
 ///|
+fn report_error(message : String) -> Nil {
+  @io.Writer::write(@stdio.stderr, @utf8.encode(message + "\n"))
+}
+
+///|
 fn usage_error(message : String) -> Unit {
-  println(message)
-  println(
+  report_error(message)
+  report_error(
     "Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--headings] [--format text|json | --json]",
   )
-  println(
+  report_error(
     "       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]",
   )
-  println(
+  report_error(
     "       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]",
   )
   @sys.exit(2)
@@ -170,13 +175,13 @@ async fn main {
     }
   }
   if command is Fix(output) && @fs.path_exists(output) {
-    println("Output already exists: \{output}")
+    report_error("Output already exists: \{output}")
     @sys.exit(2)
     return
   }
   let source = @utf8.decode(@fs.read_file_to_bytes(path)) catch {
     _ => {
-      println("Cannot read \{path}")
+      report_error("Cannot read \{path}")
       @sys.exit(2)
       return
     }
@@ -203,7 +208,7 @@ async fn main {
       match parsed {
         Ok(lines) => Some(lines)
         Err(message) => {
-          println("Invalid diff file '\{diff_file}': \{message}")
+          report_error("Invalid diff file '\{diff_file}': \{message}")
           @sys.exit(2)
           return
         }
@@ -276,7 +281,7 @@ async fn main {
       )
       write_new_file(output, fixed) catch {
         _ => {
-          println("Cannot write \{output}")
+          report_error("Cannot write \{output}")
           @sys.exit(2)
         }
       }
