@@ -135,7 +135,7 @@ jobs:
                       resource.setrlimit(resource.RLIMIT_FSIZE, (1024, 1024))
 
                   large_source = tmp / "large.md"
-                  large_source.write_text("中文A " * 4096, encoding="utf-8")
+                  large_source.write_text(("中文A " * 4096).rstrip() + "\n", encoding="utf-8")
                   recovered = tmp / "recovered.md"
                   failure = subprocess.run(
                       [binary, "fix", large_source, recovered], capture_output=True,
@@ -144,7 +144,7 @@ jobs:
                   assert failure.returncode == 2 and b"Cannot write" in failure.stdout, failure
                   assert not recovered.exists() and not list(tmp.glob(".moonprose-*.tmp"))
                   cli(0, "fix", large_source, recovered)
-                  assert recovered.read_bytes() == ("中文 A " * 4096).encode("utf-8")
+                  assert recovered.read_bytes() == (("中文 A " * 4096).rstrip() + "\n").encode("utf-8")
 
               dictionary = tmp / "team.txt"
               dictionary.write_text("Github\n", encoding="utf-8")
