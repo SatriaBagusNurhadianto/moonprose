@@ -174,6 +174,23 @@ jobs:
               absent_report = json.loads(cli(0, "check", pr, "--changed-from", absent, "--json"))
               assert absent_report["status"] == "clean" and absent_report["issues"] == []
 
+              strict = ("--require-target", "--changed-from", absent)
+              rejected_target = tmp / "missing-target.md"
+              for args in (
+                  ("check", pr, *strict, "--json"),
+                  ("diff", pr, *strict),
+                  ("fix", pr, rejected_target, *strict),
+              ):
+                  message = cli(2, *args)
+                  assert "No new-side file header matches target" in message and '"clean"' not in message
+              assert not rejected_target.exists()
+              assert json.loads(cli(1, "check", pr, *options, "--require-target", "--json")) == report
+
+              deletion = tmp / "delete-line.diff"
+              deletion.write_text(f"--- a/{pr}\n+++ b/{pr}\n@@ -3 +2,0 @@\n-deleted\n", encoding="utf-8")
+              delete_report = json.loads(cli(0, "check", pr, "--changed-from", deletion, "--require-target", "--json"))
+              assert delete_report["status"] == "clean" and delete_report["issues"] == []
+
               truncated = tmp / "truncated.diff"
               truncated.write_bytes(
                   f"--- a/{pr}\n+++ b/{pr}\n@@ -14 +14,2 @@\n"

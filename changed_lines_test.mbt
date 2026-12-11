@@ -135,3 +135,49 @@ test "strict diff parser accepts zero-context replacements, insertions and delet
     Ok([1, 3, 4]),
   )
 }
+
+///|
+test "required target distinguishes no match from an in-file deletion" {
+  let deletions = "diff --git a/docs/中文.md b/docs/中文.md\n--- a/docs/中文.md\n+++ b/docs/中文.md\n@@ -2 +1,0 @@\n-old\n"
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_for_target(
+      deletions, "docs/中文.md",
+    ),
+    Ok([]),
+  )
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_for_target(
+      deletions, "docs/other.md",
+    ),
+    Err("No new-side file header matches target 'docs/other.md'"),
+  )
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_for_target("", "docs/中文.md"),
+    Err("No new-side file header matches target 'docs/中文.md'"),
+  )
+}
+
+///|
+test "required target retains normal path matching and malformed-hunk errors" {
+  let patch = "--- a/docs/中文.md\r\n+++ b/docs/中文.md\r\n@@ -2 +2 @@\r\n-old\r\n+new\r\n"
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_for_target(
+      patch, "W:\\repo\\docs\\中文.md",
+    ),
+    Ok([2]),
+  )
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_for_target(
+      "+++ b/docs/中文.md\n", "docs/中文.md",
+    ),
+    Err("No complete hunk for target 'docs/中文.md'"),
+  )
+  let truncated = "+++ b/docs/中文.md\n@@ -2 +2,2 @@\n-old\n+new\n"
+  guard @moonprose.parse_unified_diff_added_lines_for_target(
+      truncated, "docs/中文.md",
+    )
+    is Err(message) else {
+    fail("Expected truncated hunk error")
+  }
+  assert_true(message.has_prefix("Truncated hunk"))
+}
