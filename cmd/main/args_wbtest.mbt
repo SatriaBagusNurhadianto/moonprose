@@ -20,7 +20,29 @@ test "valid command combinations preserve filters and output paths" {
     parse_args([
       "moonprose", "fix", "doc.md", "new.md", "--changed-from", "pr.diff",
     ])
-    is Ok((Fix("new.md"), "doc.md", ChangedFrom("pr.diff"), None, false)),
+    is Ok(
+      (
+        Fix("new.md"),
+        "doc.md",
+        ChangedFrom("pr.diff", require_target=false),
+        None,
+        false,
+      ),
+    ),
+  )
+  assert_true(
+    parse_args([
+      "moonprose", "check", "doc.md", "--require-target", "--changed-from", "pr.diff",
+    ])
+    is Ok(
+      (
+        Check(Text),
+        "doc.md",
+        ChangedFrom("pr.diff", require_target=true),
+        None,
+        false,
+      ),
+    ),
   )
 }
 
@@ -62,6 +84,20 @@ test "argument matrix rejects incompatible, duplicate, missing and extra argumen
     (["check", "doc.md", "--format"], "Missing value for --format"),
     (["check", "doc.md", "--lines"], "Missing value for --lines"),
     (["check", "doc.md", "--changed-from"], "Missing value for --changed-from"),
+    (
+      ["check", "doc.md", "--require-target"],
+      "--require-target requires --changed-from",
+    ),
+    (
+      ["check", "doc.md", "--require-target", "--lines", "1"],
+      "--require-target requires --changed-from",
+    ),
+    (
+      [
+        "check", "doc.md", "--changed-from", "diff", "--require-target", "--require-target",
+      ],
+      "Use at most one --require-target",
+    ),
     (["check", "doc.md", "--typo"], "Unknown option: --typo"),
     (["fix", "doc.md"], "Invalid command or number of paths"),
     (["check", "doc.md", "extra.md"], "Invalid command or number of paths"),

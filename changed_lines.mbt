@@ -228,10 +228,27 @@ pub fn parse_unified_diff_added_lines_strict(
 }
 
 ///|
+/// Like the strict parser, but requires a matching new-side file header
+/// and at least one complete hunk for that file.
+/// A matching hunk containing only deletions still returns an empty line list.
+pub fn parse_unified_diff_added_lines_for_target(
+  diff_text : String,
+  target_path : String,
+) -> Result[Array[Int32], String] {
+  parse_diff_added_lines(
+    diff_text,
+    target_path,
+    strict=true,
+    require_target=true,
+  )
+}
+
+///|
 fn parse_diff_added_lines(
   diff_text : String,
   target_path : String,
   strict~ : Bool,
+  require_target~ : Bool = false,
 ) -> Result[Array[Int32], String] {
   let target = normalize_diff_path(target_path)
   let absolute = target_path.has_prefix("/") ||
@@ -246,6 +263,7 @@ fn parse_diff_added_lines(
     )
   let mut best_path = ""
   let mut matching_file = false
+  let mut matched_hunk = false
   let mut hunk : DiffHunk? = None
   let lines : @set.Set[Int32] = @set.Set([])
   let text = diff_text[:].strip_suffix("\n").unwrap_or(diff_text[:])
@@ -258,6 +276,7 @@ fn parse_diff_added_lines(
       if pending.consume(line) {
         if pending.old_left == 0 && pending.new_left == 0 {
           if matching_file {
+            matched_hunk = true
             for added in pending.added {
               lines.insert(added)
             }
@@ -279,6 +298,7 @@ fn parse_diff_added_lines(
         (path == target || (absolute && target.has_suffix("/\{path}"))) {
         if path.length() > best_path.length() {
           best_path = path
+          matched_hunk = false
           lines.clear()
         }
         matching_file = path == best_path
@@ -294,6 +314,12 @@ fn parse_diff_added_lines(
     return Err(
       "Truncated hunk at end of diff: expected \{pending.old_left} more old-side and \{pending.new_left} more new-side lines",
     )
+  }
+  if require_target && best_path.is_empty() {
+    return Err("No new-side file header matches target '\{target_path}'")
+  }
+  if require_target && !matched_hunk {
+    return Err("No complete hunk for target '\{target_path}'")
   }
   let ordered = lines.to_array()
   ordered.sort()

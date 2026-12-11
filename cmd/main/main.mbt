@@ -15,7 +15,7 @@ priv enum ReportFormat {
 priv enum LineFilter {
   All
   Lines(Array[Int32])
-  ChangedFrom(String)
+  ChangedFrom(String, require_target~ : Bool)
 }
 
 ///|
@@ -28,6 +28,7 @@ fn parse_args(
   let mut format : ReportFormat? = None
   let mut dictionary : String? = None
   let mut headings = false
+  let mut require_target = false
   let mut index = 2
   while index < args.length() {
     let arg = args[index]
@@ -62,6 +63,13 @@ fn parse_args(
         headings = true
         continue
       }
+      "--require-target" => {
+        guard !require_target else {
+          return Err("Use at most one --require-target")
+        }
+        require_target = true
+        continue
+      }
       "--dict" => {
         guard dictionary is None else { return Err("Use at most one --dict") }
       }
@@ -87,8 +95,14 @@ fn parse_args(
           _ => return Err("Invalid format '\{value}': expected text or json")
         }
       "--dict" => dictionary = Some(value)
-      _ => filter = ChangedFrom(value)
+      _ => filter = ChangedFrom(value, require_target=false)
     }
+  }
+  if require_target {
+    guard filter is ChangedFrom(diff_file, ..) else {
+      return Err("--require-target requires --changed-from")
+    }
+    filter = ChangedFrom(diff_file, require_target=true)
   }
   let command = match (args[1], paths.length()) {
     ("check", 1) => Check(format.unwrap_or(Text))
@@ -103,13 +117,13 @@ fn parse_args(
 fn usage_error(message : String) -> Unit {
   println(message)
   println(
-    "Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE] [--headings] [--format text|json | --json]",
+    "Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--headings] [--format text|json | --json]",
   )
   println(
-    "       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE]",
+    "       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]",
   )
   println(
-    "       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE] [--dict FILE]",
+    "       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]",
   )
   @sys.exit(2)
 }
@@ -155,7 +169,7 @@ async fn main {
   let allowed = match filter {
     All => None
     Lines(lines) => Some(lines)
-    ChangedFrom(diff_file) => {
+    ChangedFrom(diff_file, require_target~) => {
       let diff = @utf8.decode(
         @fs.read_file_to_bytes(diff_file),
         ignore_bom=true,
@@ -165,11 +179,13 @@ async fn main {
           return
         }
       }
-      match
-        @moonprose.parse_unified_diff_added_lines_strict(
-          diff,
-          diff_target(path),
-        ) {
+      let target = diff_target(path)
+      let parsed = if require_target {
+        @moonprose.parse_unified_diff_added_lines_for_target(diff, target)
+      } else {
+        @moonprose.parse_unified_diff_added_lines_strict(diff, target)
+      }
+      match parsed {
         Ok(lines) => Some(lines)
         Err(message) => {
           println("Invalid diff file '\{diff_file}': \{message}")
