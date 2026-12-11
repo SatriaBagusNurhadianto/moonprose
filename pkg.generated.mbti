@@ -34,6 +34,8 @@ pub fn project_name() -> String
 
 pub fn prose_diff(String) -> String
 
+pub fn prose_diff_for_path(String, String, dictionary? : TermDictionary, allowed_lines? : Array[Int32]) -> String
+
 pub fn prose_diff_lines(String, Array[Int32]) -> String
 
 pub fn prose_diff_with(String, dictionary? : TermDictionary, allowed_lines? : Array[Int32]) -> String
